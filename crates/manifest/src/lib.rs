@@ -4,7 +4,8 @@
 //! Both travel inside the component as custom sections, so an app opened by a
 //! bare address carries them as surely as one from the registry:
 //!
-//! * `bek-manifest` — JSON: name, version, the permissions it asks for.
+//! * `bek-manifest` — JSON: name, version, the permissions it asks for,
+//!   and its name and description in other languages.
 //! * `bek-signature` — the publisher's Ed25519 public key and a signature
 //!   over every byte before it. It must be the **last** section, which makes
 //!   "what was signed" simply "everything up to here".
@@ -12,6 +13,8 @@
 //! An app's identity is `<publisher>/<name>`, the publisher being derived from
 //! the key. Shared by the host, which reads and verifies, and `bek-host`,
 //! which writes and signs.
+
+use std::collections::BTreeMap;
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -36,6 +39,20 @@ pub struct Manifest {
     /// ["https://api.example.com"]}]`. Granting is the shell's business.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<Permission>,
+    /// `display_name` and `description` in other languages, by language
+    /// (`"uz"`, `"ru"`): what a phone shows a person who reads that one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub translations: BTreeMap<String, Translation>,
+}
+
+/// An app's name and description in one language; either may be left to
+/// the default language's.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Translation {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub display_name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
