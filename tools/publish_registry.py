@@ -19,10 +19,10 @@ import sys
 
 def inspect(root: pathlib.Path, component: pathlib.Path):
     """The component's publisher, if it is signed, and its manifest's
-    version, if it has one — read by nimadir. The publisher lets the registry
+    version, if it has one — read by bek-host. The publisher lets the registry
     require it (a copy signed by anyone else is refused); the version is
     shown on the app's card (`app-info`)."""
-    pack = root / "target" / "release" / "nimadir"
+    pack = root / "target" / "release" / "bek-host"
     if not pack.exists():
         return None, None
     out = subprocess.run([str(pack), "inspect", str(component)], capture_output=True, text=True)

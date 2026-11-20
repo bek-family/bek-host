@@ -1,4 +1,4 @@
-# nimadir — internal code map
+# bek-host — internal code map
 
 An orientation document for anyone (human or agent) about to change this repo.
 It answers three questions: **what runs today**, **which file owns what**, and
@@ -296,7 +296,7 @@ key for text fields, read by `ui-submitted` for the field drawn last.
   `currentcolor`). `Length` keeps only what layout must resolve: `auto`, a
   percentage, and `Calc { px, percent }`.
 - `style.rs` — `Style`, the computed style, and `compute`, the cascade:
-  `UA_CSS` (the host's sheet, whose `--nimadir-*` variables are the window's
+  `UA_CSS` (the host's sheet, whose `--bek-*` variables are the window's
   palette and switch with `@media (prefers-color-scheme: dark)`), then the
   app's sheets, then inline style; `!important`, origin, specificity, order.
   Rules are filed by the subject's id, class or tag (`Index`). Custom
@@ -366,8 +366,8 @@ key for text fields, read by `ui-submitted` for the field drawn last.
   `INIT_BUDGET_TICKS` *before* instantiating: a component can run code while it
   is instantiated, and a store with no deadline traps at its first check.
   Before linking, `newer_than_us` compares what the component imports from
-  `nimadir:shell` with `provided_functions` (read from the WIT file itself) and
-  turns a gap into "this app needs a newer nimadir: it uses `…`" — the linker's
+  `bek:host` with `provided_functions` (read from the WIT file itself) and
+  turns a gap into "this app needs a newer bek-host: it uses `…`" — the linker's
   own wording is accurate and tells nobody what to do. Functions only: an
   interface exports types too.
 - `MiniApp::frame` — clear the buffer, set the input, set a deadline of
@@ -525,13 +525,13 @@ address read as a different one. See `docs/SECURITY-REVIEW.md`.
 `kept` (each app's storage, by identity, with its size), `clear` (one app's —
 the identity checked before it becomes a path, so `../` cannot escape),
 `cache_bytes` / `clear_cache`. The settings page (`View::Settings`, at
-`shell::SETTINGS_PAGE`, `nimadir:settings`) draws them in the window —
+`shell::SETTINGS_PAGE`, `bek:settings`) draws them in the window —
 `ShellApp::settings`, read once per visit — and `--kept`, `--clear` and
 `--clear-cache` print them. The store links to the page; a guest can only ask
 for it, never press its buttons.
 
 ### `host/src/update.rs` — is there a newer release
-`check` asks GitHub's latest-release API (or `NIMADIR_UPDATE_URL`) and
+`check` asks GitHub's latest-release API (or `BEK_HOST_UPDATE_URL`) and
 compares by semver precedence (`newer`: `1.0.0` > `1.0.0-beta.2` >
 `1.0.0-beta.1`). Only when the user asks — the settings page's button,
 `--check-update` — since a shell that checks at start tells a server when it
@@ -545,13 +545,13 @@ is used.
   a registry *server* would serve, so one parser reads a local file and a remote
   one; `load_from` takes a URL as readily as a path. Every failure falls back
   rather than propagating.
-- `load_default` — the registry when none is named: `NIMADIR_REGISTRY`, then
+- `load_default` — the registry when none is named: `BEK_HOST_REGISTRY`, then
   `apps.json` / `apps.list` in the working directory (a checkout), then
   `apps.json` in `paths::config_dir`, then the hosted registry, then `builtin`.
   The working directory used to be the only place looked, so a shell started
   anywhere else had nothing to open.
 - **The hosted registry** (`hosted_url`: `HOSTED_REGISTRY`, the project's Pages
-  site, or `NIMADIR_HOSTED_REGISTRY`; empty turns it off). The window never
+  site, or `BEK_HOST_HOSTED_REGISTRY`; empty turns it off). The window never
   waits on it: `load_default` hands back the copy saved from the last fetch
   (`hosted_copy`) — or the built-in list — plus the URL, and
   `Shell::refresh_registry` fetches it on a thread. When it lands it replaces
@@ -581,7 +581,7 @@ is used.
 - `budget` — parked apps' guest memory (`MiniApp::memory_bytes`, from the
   limiter) past `PARKED_MEMORY` discards the one shown least recently:
   `Shell::discard` drops the page and keeps its title and address, and
-  `Shell::reopen` opens it afresh when it is shown. `NIMADIR_PARKED_MEMORY`
+  `Shell::reopen` opens it afresh when it is shown. `BEK_HOST_PARKED_MEMORY`
   lowers the limit for the suite.
 - `share_registry` — a refresh that reached the shown tab reaches the
   parked ones (`Shell::share_registry`).
@@ -694,9 +694,9 @@ Splits the window into two zones, and keeping them apart is the security story:
 Also: `run` calls `eframe::run_native`; `impl eframe::App` —
 note eframe 0.35 hands `fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut Frame)`
 directly, with no `CentralPanel` to open; `sync_window_title` mirrors the
-view into the OS title bar like a browser tab — "gallery — nimadir", the
-start page just "nimadir" — and `run` sets the window's app id to
-`nimadir-shell`, the installed `.desktop` file's name, which a desktop
+view into the OS title bar like a browser tab — "gallery — bek-host", the
+start page just "bek-host" — and `run` sets the window's app id to
+`bek-host`, the installed `.desktop` file's name, which a desktop
 matches the window against for its icon.
 
 ### `host/src/gui_dom.rs` — the element tree in egui (feature `gui`)
@@ -763,8 +763,8 @@ loading, sandboxing or drawing a mini-app differs between them.
   the compiled code, so the cache entries from before it are not reused — the
   first open of each component after this change compiles from scratch once.
 
-### `host/src/main.rs` — CLI and headless harness (`nimadir-shell`)
-The binary is `nimadir-shell`, not the package's name: `host` is the DNS tool
+### `host/src/main.rs` — CLI and headless harness (`bek-host`)
+The binary is `bek-host`, not the package's name: `host` is the DNS tool
 in `/usr/bin` on Linux, which an installed shell must not shadow.
 
 - `main` — hand-rolled arg parsing (`--list`, `--headless`, `--frames`,
@@ -795,7 +795,7 @@ in `/usr/bin` on Linux, which an installed shell must not shadow.
 
 ### Installers (`[package.metadata.packager]` in `host/Cargo.toml`)
 `cargo packager` makes a `.deb` and an AppImage on Linux, an NSIS installer on
-Windows and a `.dmg` on macOS, from the window build of `nimadir-shell`, with
+Windows and a `.dmg` on macOS, from the window build of `bek-host`, with
 the icons in `host/assets/icons` (drawn by a script, no artwork tools).
 `.github/workflows/release.yml` runs it on every platform for a `v*` tag and
 attaches the results — and the Android APK and AAB — to a draft release.
@@ -829,7 +829,7 @@ app's own is `WebPane` (ADR-6). `android.builtInKotlin=false` still keeps AGP 9
 from adding Kotlin nothing loads; the Kotlin BOM makes the two standard
 libraries the AndroidX dependencies pull one. `build.sh` runs `cargo ndk` into
 `app/src/main/jniLibs`, then Gradle for a debug APK and a release AAB, the
-release signed from `NIMADIR_KEYSTORE` when set. Gradle strips the library
+release signed from `BEK_HOST_KEYSTORE` when set. Gradle strips the library
 (48 → 30 MB) using the NDK `build.sh` found. It replaced the spike's
 `cargo-apk`, which could not target an API level past the NDK's list and
 could not build an AAB. `versionName` is the host crate's version and
@@ -875,16 +875,16 @@ match anything and pass over a failing build. An assertion that cannot fail is
 worse than no assertion, because it is counted.
 
 ### `crates/manifest/` — what a component says about itself (ADR-1)
-`nimadir-manifest`, shared by the host and `nimadir`. A component carries
-two custom sections: `nimadir-manifest` (JSON: `name`, `version`,
-`permissions`, …) and `nimadir-signature` (Ed25519 public key + signature over
+`bek-manifest`, shared by the host and `bek-host`. A component carries
+two custom sections: `bek-manifest` (JSON: `name`, `version`,
+`permissions`, …) and `bek-signature` (Ed25519 public key + signature over
 every byte before it — so it must be the last section). `inspect` reads both
 and verifies; `with_manifest` and `sign` write them. It walks only the
 top-level sections by their sizes (`sections`), so it needs no wasm parser.
 `publisher_id` is the first 16 bytes of the key's SHA-256 in base32; an app's
 identity is `<publisher>/<name>`, and an unsigned app has none.
 
-### `tools/nimadir/` — the app developer's tool (`nimadir-cli`)
+### `tools/bek-app/` — the app developer's tool (`bek-app`)
 `new` writes a Rust, C# or Python project with its own copy of the WIT
 (`templates::WIT`, `include_str!` of `wit/world.wit` — so a project is only ever
 as new as the tool that made it) and a `manifest.json`. `build` finds the
@@ -893,7 +893,7 @@ emits a component with no `componentize` step (~50 KB against ~19 KB the
 `componentize` way, a trade made for having one tool fewer); C# with `dotnet`;
 Python with `componentize-py`. It then packs the manifest in, signing with
 `--key`. `run` builds and execs the shell; `check` runs the shell headless on
-the file, which is what reports "needs a newer nimadir". `keygen`, `pack` and
+the file, which is what reports "needs a newer bek-host". `keygen`, `pack` and
 `inspect` are the signing side (ADR-1); a lost key is a lost identity.
 
 ### `tools/componentize/` — core module → component
@@ -925,7 +925,7 @@ and opened by path. Built by `build-mini-apps.sh` like the others.
 ### `mini-apps/future/` — a test fixture, not an app
 Built against its own `wit/world.wit`: the real contract plus one function,
 `from-the-future`, which no host has. It stands in for an app made for a newer
-nimadir, so the suite can check that opening one says so. Keep its WIT in step
+bek-host, so the suite can check that opening one says so. Keep its WIT in step
 with the real one, plus that function.
 
 ### `mini-apps/fetcher/`, `mini-apps/fuzz/` — test fixtures
@@ -962,13 +962,13 @@ range sets `font-size` inline, radios set the custom property `--accent`
 inline on the page so everything using `var(--accent)` follows, a checkbox
 toggles a class, Save shows a toast and `request-frame`s its own removal),
 typography with inline styles in one paragraph, and the shell's
-`--nimadir-*` colours. Built once from markup; one listener on the root.
+`--bek-*` colours. Built once from markup; one listener on the root.
 
 ### `mini-apps/rates/` — the first real app
 Exchange rates from the Central Bank of Uzbekistan (`cbu.uz`) with a
 converter, in Uzbek, Russian or English by `locale()`. It declares `cbu.uz`
 and `storage` in `manifest.json` — `build-mini-apps.sh` packs any app's
-manifest into its component, and signs it when `NIMADIR_SIGNING_KEY` names a
+manifest into its component, and signs it when `BEK_HOST_SIGNING_KEY` names a
 key — keeps the last rates for opening offline, and lays itself out with
 groups, a field and a choice. The suite declines its network request, so it
 never needs the internet.
@@ -1059,7 +1059,7 @@ with Mesa's software stack (no DRI3), WebKitGTK's GL compositing emits
 `GLXBadWindow`. Xlib reports errors asynchronously, so it surfaces at the next
 sync point — which is `winit`'s `set_title`, and winit `.expect()`s there, so
 the process aborts on the *next window-title change after a page is open*. It is
-not nimadir's code: setting `WEBKIT_DISABLE_COMPOSITING_MODE=1` makes it go away
+not bek-host's code: setting `WEBKIT_DISABLE_COMPOSITING_MODE=1` makes it go away
 entirely, and it needs a GL stack broken enough to fail in the first place.
 Worth knowing because the crash points at a title change and the cause is a
 webview, several frames earlier.
@@ -1303,7 +1303,7 @@ winit to end its loop on `Destroy`, or a process exit there.
 
 1. **The WIT is the contract.** Add to it; do not reshape what exists. Both
    sides regenerate from the same file. Each addition bumps the minor version
-   (`nimadir:shell@1.0.0` → `1.1.0`): wasmtime resolves imports across minor
+   (`bek:host@1.0.0` → `1.1.0`): wasmtime resolves imports across minor
    versions of one major, so an app built against `1.0` links against a `1.x`
    host, and `newer_than_us` names whatever functions it uses that the host
    lacks.

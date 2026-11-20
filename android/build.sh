@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the Android app, in two steps:
 #
-#   1. cargo ndk  -> app/src/main/jniLibs/arm64-v8a/libnimadir_android.so
+#   1. cargo ndk  -> app/src/main/jniLibs/arm64-v8a/libbek_host_android.so
 #      (the whole shell; the components it carries are compiled in)
 #   2. gradlew    -> a debug APK to install, and a release AAB for Play
 #
@@ -23,7 +23,7 @@ export ANDROID_NDK_HOME
 
 # Release Rust in both packages: Cranelift compiling guests in a debug build
 # is slow enough to look broken on a phone.
-cargo ndk -t arm64-v8a -P 28 -o app/src/main/jniLibs build -p nimadir-android --release
+cargo ndk -t arm64-v8a -P 28 -o app/src/main/jniLibs build -p bek-host-android --release
 
 ./gradlew --quiet assembleDebug bundleRelease
 

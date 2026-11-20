@@ -18,10 +18,10 @@ pub const MAX_TABS: usize = 8;
 /// Guest memory the parked tabs may hold between them.
 pub const PARKED_MEMORY: usize = 512 << 20;
 
-/// `PARKED_MEMORY`, unless `NIMADIR_PARKED_MEMORY` (bytes) says less — for
+/// `PARKED_MEMORY`, unless `BEK_HOST_PARKED_MEMORY` (bytes) says less — for
 /// the suite, which has no half a gigabyte to fill.
 fn parked_limit() -> usize {
-    std::env::var("NIMADIR_PARKED_MEMORY")
+    std::env::var("BEK_HOST_PARKED_MEMORY")
         .ok()
         .and_then(|v| v.trim().parse().ok())
         .map_or(PARKED_MEMORY, |v: usize| v.min(PARKED_MEMORY))

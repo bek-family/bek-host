@@ -11,7 +11,7 @@ wit_bindgen::generate!({
 
 use std::sync::Mutex;
 
-use nimadir::shell::host_api::{
+use bek::host::host_api::{
     fetch, fetch_poll, locale, ui_button, ui_heading, ui_label, ui_text_edit, HttpRequest,
 };
 

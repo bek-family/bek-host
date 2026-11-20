@@ -12,8 +12,8 @@ wit_bindgen::generate!({
     path: "../../wit",
 });
 
-use nimadir::shell::dom::{self, Event};
-use nimadir::shell::host_api::log;
+use bek::host::dom::{self, Event};
+use bek::host::host_api::log;
 
 const CSS: &str = "
 .app { max-width: 560px; margin: 0 auto; padding: 24px 16px;
@@ -24,12 +24,12 @@ h1 { font-size: 28px; margin: 0; }
 .list { list-style: none; padding: 0; margin: 0;
         display: flex; flex-direction: column; gap: 8px; }
 .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px;
-        border-radius: 10px; background: var(--nimadir-surface);
-        border: 1px solid var(--nimadir-border); }
+        border-radius: 10px; background: var(--bek-surface);
+        border: 1px solid var(--bek-border); }
 .item span { flex: 1; }
-.item.done span { color: var(--nimadir-muted); text-decoration: line-through; }
-.delete { background: transparent; border: none; color: var(--nimadir-muted); }
-.footer { color: var(--nimadir-muted); font-size: 13px; margin: 0; }
+.item.done span { color: var(--bek-muted); text-decoration: line-through; }
+.delete { background: transparent; border: none; color: var(--bek-muted); }
+.footer { color: var(--bek-muted); font-size: 13px; margin: 0; }
 ";
 
 struct Item {

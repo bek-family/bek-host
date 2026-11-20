@@ -17,6 +17,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "nimadir-android"
+rootProject.name = "bek-host-android"
 
 include(":app")

@@ -19,8 +19,8 @@ wit_bindgen::generate!({
     path: "../../wit",
 });
 
-use nimadir::shell::dom::{self, Event};
-use nimadir::shell::host_api::{image_load, log, now_millis, request_frame};
+use bek::host::dom::{self, Event};
+use bek::host::host_api::{image_load, log, now_millis, request_frame};
 
 const STYLE: &str = r#"
 .app { --accent: #1a73e8; max-width: 960px; margin: 0 auto;
@@ -36,78 +36,78 @@ const STYLE: &str = r#"
         background: rgba(255, 255, 255, 0.2); }
 
 .tabs { display: flex; gap: 6px; padding: 4px; border-radius: 12px; overflow-x: auto;
-        background: var(--nimadir-surface); }
+        background: var(--bek-surface); }
 .tab { border: none; background: transparent; padding: 8px 16px; border-radius: 9px;
-       font-weight: 600; color: var(--nimadir-muted); }
-.tab:hover { color: var(--nimadir-text); }
-.tab.on { background: var(--nimadir-bg); color: var(--nimadir-text);
+       font-weight: 600; color: var(--bek-muted); }
+.tab:hover { color: var(--bek-text); }
+.tab.on { background: var(--bek-bg); color: var(--bek-text);
           box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
 
 .panel { display: flex; flex-direction: column; gap: 14px; position: relative; }
 .panel h2 { margin: 0; }
 .panel h3 { margin: 4px 0 0; }
-.lead { margin: 0; color: var(--nimadir-muted); }
+.lead { margin: 0; color: var(--bek-muted); }
 
 .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .card { position: relative; padding: 18px; border-radius: 16px; display: flex;
-        flex-direction: column; gap: 8px; background: var(--nimadir-surface);
-        border: 1px solid var(--nimadir-border); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+        flex-direction: column; gap: 8px; background: var(--bek-surface);
+        border: 1px solid var(--bek-border); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
 .card:hover { border-color: var(--accent); }
 .card h3, .card p { margin: 0; }
-.card p { color: var(--nimadir-muted); font-size: 13px; }
+.card p { color: var(--bek-muted); font-size: 13px; }
 .ribbon { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 99px;
           background: #ea4335; color: #fff; font-size: 11px; font-weight: 700; }
 .icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center;
         justify-content: center; color: #fff; font-weight: 700; font-size: 18px; }
 .meter { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.meter progress { flex: 1; color: var(--accent); background: var(--nimadir-border); }
+.meter progress { flex: 1; color: var(--accent); background: var(--bek-border); }
 
 .strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
 .chip { flex: none; padding: 6px 14px; border-radius: 99px; white-space: nowrap;
-        border: 1px solid var(--nimadir-border); }
-.chip:hover { background: var(--nimadir-accent-wash); }
+        border: 1px solid var(--bek-border); }
+.chip:hover { background: var(--bek-accent-wash); }
 
 .split { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
 .side { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 12px;
-        background: var(--nimadir-surface); }
-.side a { padding: 6px 10px; border-radius: 8px; text-decoration: none; color: var(--nimadir-text); }
-.side a.on { background: var(--nimadir-accent-wash); color: var(--accent); font-weight: 600; }
+        background: var(--bek-surface); }
+.side a { padding: 6px 10px; border-radius: 8px; text-decoration: none; color: var(--bek-text); }
+.side a.on { background: var(--bek-accent-wash); color: var(--accent); font-weight: 600; }
 .scrollbox { height: 150px; overflow: auto; padding: 12px; border-radius: 12px;
-             border: 1px solid var(--nimadir-border); }
+             border: 1px solid var(--bek-border); }
 .scrollbox p { margin: 0 0 10px; }
 
 .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .form { display: flex; flex-direction: column; gap: 8px; position: relative; }
-.form label { font-size: 13px; font-weight: 600; color: var(--nimadir-muted); }
-.form label.check, .form label.swatch { font-weight: 400; color: var(--nimadir-text); }
+.form label { font-size: 13px; font-weight: 600; color: var(--bek-muted); }
+.form label.check, .form label.swatch { font-weight: 400; color: var(--bek-text); }
 .accents { display: flex; flex-wrap: wrap; gap: 14px; }
 .primary { background: var(--accent); color: #fff; border: none; }
 .form .primary { align-self: flex-start; margin-top: 6px; }
 .preview { align-self: start; padding: 22px; border-radius: 18px; border: 2px solid var(--accent);
-           background: var(--nimadir-surface); display: flex; flex-direction: column;
+           background: var(--bek-surface); display: flex; flex-direction: column;
            align-items: center; gap: 6px; text-align: center; }
 .preview.square { border-radius: 0; }
 .avatar { width: 72px; height: 72px; object-fit: contain; }
 #p-name { margin: 4px 0 0; color: var(--accent); }
 #p-country { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px;
-             color: var(--nimadir-muted); }
+             color: var(--bek-muted); }
 #p-bio { margin: 0; }
 .toast { position: absolute; bottom: 0; left: 96px; padding: 8px 14px; border-radius: 10px;
          background: #34a853; color: #fff; font-weight: 600;
          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3); }
 
-.caps { text-transform: uppercase; letter-spacing: 2px; font-size: 12px; color: var(--nimadir-muted); }
+.caps { text-transform: uppercase; letter-spacing: 2px; font-size: 12px; color: var(--bek-muted); }
 .clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px;
-        padding: 8px 12px; border-radius: 8px; border: 1px dashed var(--nimadir-border); }
-pre { padding: 12px; border-radius: 10px; background: var(--nimadir-surface); }
+        padding: 8px 12px; border-radius: 8px; border: 1px dashed var(--bek-border); }
+pre { padding: 12px; border-radius: 10px; background: var(--bek-surface); }
 
 .swatches { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .sw { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px;
-      border: 1px solid var(--nimadir-border); font-size: 12px; }
-.dot { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--nimadir-border); }
+      border: 1px solid var(--bek-border); font-size: 12px; }
+.dot { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--bek-border); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .ghost { background: transparent; border-color: var(--accent); color: var(--accent); }
-.danger { background: var(--nimadir-danger); color: #fff; border: none; }
+.danger { background: var(--bek-danger); color: #fff; border: none; }
 .counter { display: flex; align-items: center; gap: 12px; }
 .counter span { font-size: 28px; font-weight: 700; min-width: 56px; text-align: center; }
 
@@ -197,14 +197,14 @@ const MARKUP: &str = r##"<div class="app">
   <h2>Theme</h2>
   <p class="lead">The shell's colours, as CSS variables: switch the system to dark and they follow.</p>
   <div class="swatches">
-    <div class="sw"><span class="dot" style="background: var(--nimadir-bg)"></span><code>--nimadir-bg</code></div>
-    <div class="sw"><span class="dot" style="background: var(--nimadir-surface)"></span><code>--nimadir-surface</code></div>
-    <div class="sw"><span class="dot" style="background: var(--nimadir-border)"></span><code>--nimadir-border</code></div>
-    <div class="sw"><span class="dot" style="background: var(--nimadir-text)"></span><code>--nimadir-text</code></div>
-    <div class="sw"><span class="dot" style="background: var(--nimadir-muted)"></span><code>--nimadir-muted</code></div>
-    <div class="sw"><span class="dot" style="background: var(--nimadir-accent)"></span><code>--nimadir-accent</code></div>
-    <div class="sw"><span class="dot" style="background: var(--nimadir-accent-wash)"></span><code>--nimadir-accent-wash</code></div>
-    <div class="sw"><span class="dot" style="background: var(--nimadir-danger)"></span><code>--nimadir-danger</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-bg)"></span><code>--bek-bg</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-surface)"></span><code>--bek-surface</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-border)"></span><code>--bek-border</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-text)"></span><code>--bek-text</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-muted)"></span><code>--bek-muted</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-accent)"></span><code>--bek-accent</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-accent-wash)"></span><code>--bek-accent-wash</code></div>
+    <div class="sw"><span class="dot" style="background: var(--bek-danger)"></span><code>--bek-danger</code></div>
   </div>
   <div class="buttons"><button class="primary">Primary</button><button>Default</button><button class="ghost">Ghost</button><button class="danger">Danger</button><button disabled>Disabled</button></div>
   <div class="counter"><button id="minus">−</button><span id="count">0</span><button id="plus">+</button></div>

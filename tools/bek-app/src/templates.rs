@@ -1,8 +1,8 @@
-//! What `nimadir new` writes. Every project gets its own copy of the WIT, so
+//! What `bek-app new` writes. Every project gets its own copy of the WIT, so
 //! nothing it builds against lives outside it — no checkout of this repository,
 //! no package to fetch.
 
-/// The contract this tool was built with — the one `nimadir new` vendors.
+/// The contract this tool was built with — the one `bek-app new` vendors.
 pub const WIT: &str = include_str!("../../../wit/world.wit");
 
 pub const RUST_CARGO: &str = r#"[package]
@@ -10,7 +10,7 @@ name = "{name}"
 version = "0.1.0"
 edition = "2021"
 
-# Android and the desktop load the app as a component; `nimadir build` makes it.
+# Android and the desktop load the app as a component; `bek-app build` makes it.
 [lib]
 crate-type = ["cdylib"]
 
@@ -23,13 +23,13 @@ lto = true
 strip = true
 "#;
 
-pub const RUST_LIB: &str = r##"//! {name} — a nimadir mini-app.
+pub const RUST_LIB: &str = r##"//! {name} — a bek-host mini-app.
 //!
 //! Its page is a tree of elements styled with CSS, as a web page is, drawn
 //! natively by the shell: `init` builds it from markup and a stylesheet,
 //! `update` answers what the user did. `wit/world.wit` is everything it can
-//! ask the shell for. `nimadir build` turns this crate into
-//! `{name}.component.wasm`; `nimadir run` builds it and opens it.
+//! ask the shell for. `bek-app build` turns this crate into
+//! `{name}.component.wasm`; `bek-app run` builds it and opens it.
 
 wit_bindgen::generate!({
     world: "mini-app",
@@ -38,24 +38,24 @@ wit_bindgen::generate!({
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use nimadir::shell::dom;
+use bek::host::dom;
 
 const PAGE: &str = r#"
 <main class="app">
   <h1>{name}</h1>
-  <p>Edit src/lib.rs, then run: nimadir run</p>
+  <p>Edit src/lib.rs, then run: bek-app run</p>
   <button id="tap">Tap me</button>
   <p id="count">Tapped 0 times.</p>
 </main>
 "#;
 
-/// `--nimadir-*` are the shell's colours: an app that uses them follows the
+/// `--bek-*` are the shell's colours: an app that uses them follows the
 /// system's light or dark theme.
 const STYLE: &str = "
 .app { max-width: 480px; margin: 0 auto; padding: 24px 16px;
        display: flex; flex-direction: column; gap: 12px; }
 #tap { align-self: flex-start; border: none;
-       background: var(--nimadir-accent); color: var(--nimadir-accent-text); }
+       background: var(--bek-accent); color: var(--bek-accent-text); }
 ";
 
 /// App state lives here, in the app. Leaving the app ends it — keep what has
@@ -131,11 +131,11 @@ pub const CSHARP_NUGET: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 </configuration>
 "#;
 
-pub const CSHARP_PROGRAM: &str = r#"// {name} — a nimadir mini-app in C#. `wit/world.wit` is everything it can ask
-// the shell for; `nimadir build` makes {name}.component.wasm (needs .NET 10).
+pub const CSHARP_PROGRAM: &str = r#"// {name} — a bek-host mini-app in C#. `wit/world.wit` is everything it can ask
+// the shell for; `bek-app build` makes {name}.component.wasm (needs .NET 10).
 
 using MiniAppWorld;
-using static MiniAppWorld.wit.Imports.nimadir.shell.v1_2_0.IHostApiImports;
+using static MiniAppWorld.wit.Imports.bek.host.v1_2_0.IHostApiImports;
 
 public class MiniAppWorldExportsImpl : IMiniAppWorldExports
 {
@@ -146,7 +146,7 @@ public class MiniAppWorldExportsImpl : IMiniAppWorldExports
     public static void Update()
     {
         UiHeading("{name}", 1);
-        UiLabel("Edit Program.cs, then run: nimadir run");
+        UiLabel("Edit Program.cs, then run: bek-app run");
         if (UiButton("Tap me"))
         {
             _taps++;
@@ -156,9 +156,9 @@ public class MiniAppWorldExportsImpl : IMiniAppWorldExports
 }
 "#;
 
-pub const PYTHON_APP: &str = r#""""{name} — a nimadir mini-app in Python.
+pub const PYTHON_APP: &str = r#""""{name} — a bek-host mini-app in Python.
 
-`wit/world.wit` is everything it can ask the shell for. `nimadir build` makes
+`wit/world.wit` is everything it can ask the shell for. `bek-app build` makes
 {name}.component.wasm (needs `pip install componentize-py`).
 """
 
@@ -174,7 +174,7 @@ class WitWorld(wit_world.WitWorld):
 
     def update(self) -> None:
         ui_heading("{name}", 1)
-        ui_label("Edit app.py, then run: nimadir run")
+        ui_label("Edit app.py, then run: bek-app run")
         if ui_button("Tap me"):
             WitWorld.taps += 1
         ui_label(f"Tapped {WitWorld.taps} times.")

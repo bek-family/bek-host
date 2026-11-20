@@ -16,7 +16,7 @@ wit_bindgen::generate!({
 
 use std::sync::Mutex;
 
-use nimadir::shell::host_api::{
+use bek::host::host_api::{
     fetch, fetch_poll, locale, storage_get, storage_set, ui_begin, ui_button, ui_choice, ui_end,
     ui_heading, ui_label, ui_text_edit, HttpRequest,
 };
@@ -226,7 +226,7 @@ fn request(s: &mut State) {
     }
 }
 
-fn receive(s: &mut State, answer: Result<nimadir::shell::host_api::HttpResponse, String>) {
+fn receive(s: &mut State, answer: Result<bek::host::host_api::HttpResponse, String>) {
     let response = match answer {
         Ok(r) if r.status == 200 => r,
         Ok(r) => return s.problem = Some(format!("cbu.uz answered {}", r.status)),

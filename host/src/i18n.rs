@@ -197,8 +197,8 @@ pub fn t(lang: Lang, text: Text) -> &'static str {
         (Newest, Uz) => "Bu eng soʻnggi versiya.",
         (Newest, Ru) => "Это последняя версия.",
         (Newest, En) => "This is the newest version.",
-        (NewerOut, Uz) => "nimadir {version} chiqdi: {page}",
-        (NewerOut, Ru) => "Вышел nimadir {version}: {page}",
-        (NewerOut, En) => "nimadir {version} is out: {page}",
+        (NewerOut, Uz) => "bek-host {version} chiqdi: {page}",
+        (NewerOut, Ru) => "Вышел bek-host {version}: {page}",
+        (NewerOut, En) => "bek-host {version} is out: {page}",
     }
 }

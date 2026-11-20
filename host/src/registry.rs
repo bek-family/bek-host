@@ -95,7 +95,7 @@ fn fetch(url: &str) -> Option<String> {
 /// The registry when none is named on the command line, where it came from,
 /// and — for the hosted one — the URL to refresh it from. In order:
 ///
-///   1. `NIMADIR_REGISTRY`, a path or URL — set once instead of passed each time
+///   1. `BEK_HOST_REGISTRY`, a path or URL — set once instead of passed each time
 ///   2. `apps.json` / `apps.list` in the working directory — a checkout
 ///   3. `apps.json` in the user's config directory — a shell configured by hand
 ///   4. the hosted registry (`hosted_url`): its saved copy now, a fresh one
@@ -105,7 +105,7 @@ fn fetch(url: &str) -> Option<String> {
 /// The working directory used to be the only place looked, so a shell started
 /// from anywhere but the checkout had no registry and nothing to open.
 pub fn load_default() -> (Vec<AppEntry>, String, Option<String>) {
-    if let Some(src) = std::env::var("NIMADIR_REGISTRY")
+    if let Some(src) = std::env::var("BEK_HOST_REGISTRY")
         .ok()
         .filter(|s| !s.is_empty())
     {
@@ -139,12 +139,12 @@ pub fn load_default() -> (Vec<AppEntry>, String, Option<String>) {
 }
 
 /// The project's own registry, published by `.github/workflows/registry.yml`,
-/// for a shell nothing else configures. `NIMADIR_HOSTED_REGISTRY` replaces it
+/// for a shell nothing else configures. `BEK_HOST_HOSTED_REGISTRY` replaces it
 /// — a fork's, or the test suite's — and an empty value turns it off.
-const HOSTED_REGISTRY: &str = "https://nodirbek-abdulaxadov.github.io/nimadir/apps.json";
+const HOSTED_REGISTRY: &str = "https://bek-family.github.io/bek-host/apps.json";
 
 pub fn hosted_url() -> Option<String> {
-    match std::env::var("NIMADIR_HOSTED_REGISTRY") {
+    match std::env::var("BEK_HOST_HOSTED_REGISTRY") {
         Ok(url) => (!url.is_empty()).then_some(url),
         Err(_) => Some(HOSTED_REGISTRY.to_string()),
     }

@@ -18,9 +18,9 @@ phone, not its design: five blockers, all for Sprint 3, none architectural.
 ```bash
 ANDROID_HOME=~/Android/Sdk ANDROID_NDK_ROOT=~/Android/Sdk/ndk/29.0.14206865 \
 CARGO_APK_RELEASE_KEYSTORE=~/.android/debug.keystore CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android \
-  cargo apk build -p nimadir-android --release
-adb install -r target/release/apk/nimadir.apk
-adb logcat -s nimadir RustStdoutStderr    # stdout/stderr arrive under the second tag
+  cargo apk build -p bek-host-android --release
+adb install -r target/release/apk/bek-host.apk
+adb logcat -s bek-host RustStdoutStderr    # stdout/stderr arrive under the second tag
 ```
 
 The debug keystore is for the spike only; release signing is `S8-1`.
@@ -76,7 +76,7 @@ The debug keystore is for the spike only; release signing is `S8-1`.
 
 - **Touch targets** are about 32 dp tall; Android's guideline is 48 dp. → `S3-3`.
 - **The address bar shows the internal path**
-  (`/data/user/0/dev.nimadir.shell/files/mini-apps/…`). It should show the app.
+  (`/data/user/0/dev.bek.host/files/mini-apps/…`). It should show the app.
 - **Errors are raw**: a DNS failure printed its whole error chain, five lines,
   into the space under the status bar. Show a sentence; log the chain.
 - The chrome draws an extra title line when an app is opened from the fallback

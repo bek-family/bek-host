@@ -1,9 +1,9 @@
 [package]
-name = "nimadir-manifest"
+name = "bek-manifest"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "The app manifest and publisher signature a nimadir component carries (ADR-1)"
+description = "The app manifest and publisher signature a bek-host component carries (ADR-1)"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

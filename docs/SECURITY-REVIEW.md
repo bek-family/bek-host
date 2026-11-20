@@ -17,7 +17,7 @@ what it says must not be able to pass for what the shell says.
 | 1 | A guest's `log` reached the terminal raw: an escape sequence is a terminal command (retitle, move the cursor, overwrite), and a newline in the shell's log file forged an entry | `text::visible` escapes control and bidi characters at `log`, and `diag::line` escapes everything it writes | "a guest's control characters reach the terminal escaped" |
 | 2 | WASI stderr was the shell's own (`inherit_stderr`), the same raw path to the terminal for any runtime-bearing guest | Captured in a 64 KiB pipe per app and moved into its log, escaped, after each call | (C#/Python guests, CI polyglot job) |
 | 3 | A bidirectional override in an address made the chrome's "wants to open …" / "wants to connect to …" question show a different address from the one the answer applies to | Both questions show the address through `text::visible` | — (window; not seen on a screen) |
-| 4 | An app could ask to reach `http://127.0.0.1:…`, `192.168.…` and the like, and one "Allow" opened a developer's database or a router's admin page to it | Origins naming this machine or a private network by address are refused unless `NIMADIR_ALLOW_LOCAL_NETWORK` is set | "without leave, no app reaches this machine or its network" |
+| 4 | An app could ask to reach `http://127.0.0.1:…`, `192.168.…` and the like, and one "Allow" opened a developer's database or a router's admin page to it | Origins naming this machine or a private network by address are refused unless `BEK_HOST_ALLOW_LOCAL_NETWORK` is set | "without leave, no app reaches this machine or its network" |
 
 ## Capability by capability
 

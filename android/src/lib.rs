@@ -10,8 +10,8 @@
 //! looks for it:
 //!
 //! ```text
-//! adb shell run-as dev.nimadir.shell mkdir -p files/config
-//! adb shell run-as dev.nimadir.shell sh -c 'cat > files/config/apps.json' < apps.json
+//! adb shell run-as dev.bek.host mkdir -p files/config
+//! adb shell run-as dev.bek.host sh -c 'cat > files/config/apps.json' < apps.json
 //! ```
 
 #![cfg(target_os = "android")]
@@ -26,7 +26,7 @@ fn android_main(app: AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default()
             .with_max_level(log::LevelFilter::Info)
-            .with_tag("nimadir"),
+            .with_tag("bek-host"),
     );
     // Nothing reads stderr on Android; a panic that is not logged is a
     // silent close.

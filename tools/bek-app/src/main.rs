@@ -1,13 +1,13 @@
-//! `nimadir` — the developer's tool for mini-apps.
+//! `bek-app` — the developer's tool for mini-apps.
 //!
 //! ```text
-//! nimadir new     <name> [--lang rust|csharp|python]   a project, with its own WIT
-//! nimadir build   [dir] [--key <key-file>]              its component, manifest packed in
-//! nimadir run     [dir] [-- host args…]                 build, then open it in the shell
-//! nimadir check   <in.wasm>                             will this shell run it?
-//! nimadir keygen  <key-file>                            a new publisher key
-//! nimadir pack    <in.wasm> <manifest.json> <out.wasm> [--key <key-file>]
-//! nimadir inspect <in.wasm>                             what a component claims
+//! bek-app new     <name> [--lang rust|csharp|python]   a project, with its own WIT
+//! bek-app build   [dir] [--key <key-file>]              its component, manifest packed in
+//! bek-app run     [dir] [-- host args…]                 build, then open it in the shell
+//! bek-app check   <in.wasm>                             will this shell run it?
+//! bek-app keygen  <key-file>                            a new publisher key
+//! bek-app pack    <in.wasm> <manifest.json> <out.wasm> [--key <key-file>]
+//! bek-app inspect <in.wasm>                             what a component claims
 //! ```
 //!
 //! The key file holds the secret: keep it out of the repository and back it
@@ -21,16 +21,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use anyhow::{anyhow, bail, Context, Result};
-use nimadir_manifest::{Key, Manifest, SignedBy};
+use bek_manifest::{Key, Manifest, SignedBy};
 
 const USAGE: &str = "usage:
-  nimadir new     <name> [--lang rust|csharp|python]
-  nimadir build   [dir] [--key <key-file>]
-  nimadir run     [dir] [-- <host args>…]
-  nimadir check   <in.wasm>
-  nimadir keygen  <key-file>
-  nimadir pack    <in.wasm> <manifest.json> <out.wasm> [--key <key-file>]
-  nimadir inspect <in.wasm>";
+  bek-app new     <name> [--lang rust|csharp|python]
+  bek-app build   [dir] [--key <key-file>]
+  bek-app run     [dir] [-- <host args>…]
+  bek-app check   <in.wasm>
+  bek-app keygen  <key-file>
+  bek-app pack    <in.wasm> <manifest.json> <out.wasm> [--key <key-file>]
+  bek-app inspect <in.wasm>";
 
 fn main() -> Result<ExitCode> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -129,7 +129,7 @@ fn new(name: &str, lang: &str) -> Result<()> {
         std::fs::write(&path, templates::fill(template, name))
             .with_context(|| format!("write {}", path.display()))?;
     }
-    println!("made {name}/ ({lang}). Next:  cd {name} && nimadir run");
+    println!("made {name}/ ({lang}). Next:  cd {name} && bek-app run");
     Ok(())
 }
 
@@ -190,9 +190,9 @@ fn build(dir: &Path, key: Option<&str>) -> Result<PathBuf> {
     };
 
     let bytes = std::fs::read(&built).with_context(|| format!("read {}", built.display()))?;
-    let mut packed = nimadir_manifest::with_manifest(&bytes, &manifest).map_err(|e| anyhow!(e))?;
+    let mut packed = bek_manifest::with_manifest(&bytes, &manifest).map_err(|e| anyhow!(e))?;
     if let Some(key) = key {
-        packed = nimadir_manifest::sign(&packed, &read_key(key)?).map_err(|e| anyhow!(e))?;
+        packed = bek_manifest::sign(&packed, &read_key(key)?).map_err(|e| anyhow!(e))?;
     }
     std::fs::write(&out, &packed).with_context(|| format!("write {}", out.display()))?;
     report(&out.display().to_string(), &packed)?;
@@ -214,21 +214,21 @@ fn run(rest: &[&str]) -> Result<ExitCode> {
         .arg(&component)
         .args(host_args)
         .status()
-        .with_context(|| format!("run {} (set NIMADIR_HOST to the shell)", host().display()))?;
+        .with_context(|| format!("run {} (set BEK_HOST_SHELL to the shell)", host().display()))?;
     Ok(ExitCode::from(status.code().unwrap_or(1) as u8))
 }
 
 /// Whether this shell will run the component: what it claims, then the shell
-/// itself loading it — which is what says "needs a newer nimadir", or why else
+/// itself loading it — which is what says "needs a newer bek-host", or why else
 /// not.
 fn check(input: &str) -> Result<ExitCode> {
     inspect(input)?;
     let out = Command::new(host())
         .args([input, "--headless", "--frames", "0"])
         // Nothing to look up: a check of one file needs no registry.
-        .env("NIMADIR_HOSTED_REGISTRY", "")
+        .env("BEK_HOST_HOSTED_REGISTRY", "")
         .output()
-        .with_context(|| format!("run {} (set NIMADIR_HOST to the shell)", host().display()))?;
+        .with_context(|| format!("run {} (set BEK_HOST_SHELL to the shell)", host().display()))?;
     if out.status.success() {
         println!("  runs on this shell");
         Ok(ExitCode::SUCCESS)
@@ -242,18 +242,18 @@ fn check(input: &str) -> Result<ExitCode> {
     }
 }
 
-/// The shell to run: `NIMADIR_HOST`, else the `nimadir-shell` built beside
-/// this tool, else whatever `nimadir-shell` is on the PATH.
+/// The shell to run: `BEK_HOST_SHELL`, else the `bek-host` built beside
+/// this tool, else whatever `bek-host` is on the PATH.
 fn host() -> PathBuf {
-    if let Some(path) = std::env::var_os("NIMADIR_HOST") {
+    if let Some(path) = std::env::var_os("BEK_HOST_SHELL") {
         return path.into();
     }
     let beside = std::env::current_exe()
         .ok()
-        .map(|me| me.with_file_name(format!("nimadir-shell{}", std::env::consts::EXE_SUFFIX)));
+        .map(|me| me.with_file_name(format!("bek-host{}", std::env::consts::EXE_SUFFIX)));
     beside
         .filter(|p| p.exists())
-        .unwrap_or_else(|| PathBuf::from("nimadir-shell"))
+        .unwrap_or_else(|| PathBuf::from("bek-host"))
 }
 
 fn exec(command: &mut Command, what: &str) -> Result<()> {
@@ -297,7 +297,7 @@ fn keygen(file: &Path) -> Result<()> {
     let key = Key::from_bytes(&seed);
     println!(
         "publisher {}",
-        nimadir_manifest::publisher_id(key.verifying_key().as_bytes())
+        bek_manifest::publisher_id(key.verifying_key().as_bytes())
     );
     Ok(())
 }
@@ -306,12 +306,12 @@ fn read_key(file: &str) -> Result<Key> {
     let text = std::fs::read_to_string(file).with_context(|| format!("read {file}"))?;
     let hex = text.trim();
     if hex.len() != 64 {
-        bail!("{file} is not a key made by `nimadir keygen`");
+        bail!("{file} is not a key made by `bek-app keygen`");
     }
     let mut seed = [0u8; 32];
     for (i, byte) in seed.iter_mut().enumerate() {
         *byte = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16)
-            .map_err(|_| anyhow!("{file} is not a key made by `nimadir keygen`"))?;
+            .map_err(|_| anyhow!("{file} is not a key made by `bek-app keygen`"))?;
     }
     Ok(Key::from_bytes(&seed))
 }
@@ -323,9 +323,9 @@ fn pack(input: &str, manifest: &str, output: &str, key: Option<&str>) -> Result<
     )
     .with_context(|| format!("{manifest} is not a manifest"))?;
 
-    let mut packed = nimadir_manifest::with_manifest(&bytes, &manifest).map_err(|e| anyhow!(e))?;
+    let mut packed = bek_manifest::with_manifest(&bytes, &manifest).map_err(|e| anyhow!(e))?;
     if let Some(key) = key {
-        packed = nimadir_manifest::sign(&packed, &read_key(key)?).map_err(|e| anyhow!(e))?;
+        packed = bek_manifest::sign(&packed, &read_key(key)?).map_err(|e| anyhow!(e))?;
     }
     std::fs::write(output, &packed).with_context(|| format!("write {output}"))?;
     report(output, &packed)
@@ -337,7 +337,7 @@ fn inspect(input: &str) -> Result<()> {
 }
 
 fn report(name: &str, bytes: &[u8]) -> Result<()> {
-    let found = nimadir_manifest::inspect(bytes).map_err(|e| anyhow!("{name}: {e}"))?;
+    let found = bek_manifest::inspect(bytes).map_err(|e| anyhow!("{name}: {e}"))?;
     println!("{name}: {} bytes", bytes.len());
     match &found.manifest {
         Some(m) => println!("  manifest  {} {}", m.name, m.version),

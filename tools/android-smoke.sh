@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 
 ADB="${ANDROID_HOME:?set ANDROID_HOME}/platform-tools/adb"
 APK=android/app/build/outputs/apk/debug/app-debug.apk
-PKG=dev.nimadir.shell
+PKG=dev.bek.host
 ACTIVITY=$PKG/com.google.androidgamesdk.GameActivity
 FAIL=0
 
@@ -79,9 +79,9 @@ else
   fail "a dark mode switch recreated, hung or killed it"
 fi
 
-if "$ADB" logcat -d -s nimadir:E AndroidRuntime:E | grep -i panic >/dev/null; then
+if "$ADB" logcat -d -s bek-host:E AndroidRuntime:E | grep -i panic >/dev/null; then
   fail "a panic was logged:"
-  "$ADB" logcat -d -s nimadir:E | grep -i -A3 panic | head -20
+  "$ADB" logcat -d -s bek-host:E | grep -i -A3 panic | head -20
 else
   say PASS "no panic in the log"
 fi

@@ -1,4 +1,4 @@
-//! A web page on Android (ADR-6): `dev.nimadir.shell.WebPane`, the platform's
+//! A web page on Android (ADR-6): `dev.bek.host.WebPane`, the platform's
 //! WebView over the page area, driven over JNI. What `webview::WebPane` is on
 //! the desktop: made on first use, told only what changed, and destroyed
 //! when dropped — leaving the page, or showing another tab.
@@ -7,7 +7,7 @@ use jni::objects::{JClass, JObject, JValue};
 use jni::{JNIEnv, JavaVM};
 use winit::platform::android::activity::AndroidApp;
 
-const CLASS: &str = "dev.nimadir.shell.WebPane";
+const CLASS: &str = "dev.bek.host.WebPane";
 
 /// Where the page is, in physical pixels from the window's corner.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

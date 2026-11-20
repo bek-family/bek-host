@@ -507,6 +507,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
+name = "bek-app"
+version = "1.1.0-beta.1"
+dependencies = [
+ "anyhow",
+ "bek-manifest",
+ "getrandom 0.3.4",
+ "serde_json",
+]
+
+[[package]]
+name = "bek-host-android"
+version = "1.1.0-beta.1"
+dependencies = [
+ "android_logger",
+ "anyhow",
+ "host",
+ "log",
+]
+
+[[package]]
+name = "bek-manifest"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "bit-set"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2504,6 +2534,7 @@ name = "host"
 version = "1.1.0-beta.1"
 dependencies = [
  "anyhow",
+ "bek-manifest",
  "chrono",
  "dirs",
  "eframe",
@@ -2511,7 +2542,6 @@ dependencies = [
  "iana-time-zone",
  "image",
  "jni 0.21.1",
- "nimadir-manifest",
  "serde",
  "serde_json",
  "sha2",
@@ -3154,36 +3184,6 @@ name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
-
-[[package]]
-name = "nimadir-android"
-version = "1.1.0-beta.1"
-dependencies = [
- "android_logger",
- "anyhow",
- "host",
- "log",
-]
-
-[[package]]
-name = "nimadir-cli"
-version = "1.1.0-beta.1"
-dependencies = [
- "anyhow",
- "getrandom 0.3.4",
- "nimadir-manifest",
- "serde_json",
-]
-
-[[package]]
-name = "nimadir-manifest"
-version = "0.1.0"
-dependencies = [
- "ed25519-dalek",
- "serde",
- "serde_json",
- "sha2",
-]
 
 [[package]]
 name = "nohash-hasher"

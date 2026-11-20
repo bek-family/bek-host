@@ -22,8 +22,8 @@ wit_bindgen::generate!({
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-use nimadir::shell::dom;
-use nimadir::shell::host_api::*;
+use bek::host::dom;
+use bek::host::host_api::*;
 
 thread_local! {
     /// The nodes this fixture made and has not released.

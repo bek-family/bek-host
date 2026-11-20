@@ -1,4 +1,4 @@
-# nimadir — road to beta
+# bek-host — road to beta
 
 The MVP is done (M1–M9 in `README.md`). This plan takes the project from MVP to
 a public beta. It is written against the code at `807765c` (2026-10-20) and,
@@ -26,7 +26,7 @@ Beta ships when all of these hold:
 4. **Outside developers.** Someone who has never cloned this repo can write, test
    headlessly and publish a mini-app in Rust (templates for C# and Python too)
    from the docs alone.
-5. **A stable contract.** The WIT is frozen at `nimadir:shell@1.0.0-beta` and
+5. **A stable contract.** The WIT is frozen at `bek:host@1.0.0-beta` and
    additive-only after; an app built for a newer host fails with a sentence, not a
    linker error.
 6. **CI on every PR**, on all three desktop OSes plus an Android build, and the
@@ -90,7 +90,7 @@ nothing remote is compiled unchecked.
 | S2-3 | **Hosted registry v1** (D3): `apps.json` + components, built, hashed and published by CI | M |
 | S2-4 | **Integrity.** `AppEntry` gains a `sha256`; the loader verifies it before `Component::from_binary`; remote components only over HTTPS (`127.0.0.1` exempt, for the suite) | M |
 | S2-5 | **Component cache** in the data dir: an app opened once opens offline after, still verified against its hash | M |
-| S2-6 | **Newer app, older host:** a component importing something this host lacks fails with "needs nimadir ≥ X", not a link error | S |
+| S2-6 | **Newer app, older host:** a component importing something this host lacks fails with "needs bek-host ≥ X", not a link error | S |
 | S2-7 | `--version`; a log file in the data dir; a panic hook that writes there | S |
 
 New assertions: the binary started from an empty temp dir opens the store; a
@@ -145,12 +145,12 @@ may do.
 
 **Progress (2026-10-20), on branch `sprint-4`.** S4-1: manifests and
 signatures are read, verified and enforced (`crates/manifest`,
-`nimadir`, `Shell::identity`); showing them in the store is still to do.
+`bek-host`, `Shell::identity`); showing them in the store is still to do.
 S4-4: `storage-*` (ADR-2), kept for signed apps that ask, 1 MiB each.
 S4-3: `open-app` to an unlisted address asks the user (chrome; `--confirm`).
-S4-5: settings page (`nimadir:settings`, linked from the store) — what apps
+S4-5: settings page (`bek:settings`, linked from the store) — what apps
 keep and the caches, with clearing; drawn but not yet seen on a screen.
-S4-6: `--kept`, `--clear`, `--clear-cache`, `--confirm`; `NIMADIR_HOME` is the
+S4-6: `--kept`, `--clear`, `--clear-cache`, `--confirm`; `BEK_HOST_HOME` is the
 data directory.
 
 **Sprint 6 progress (2026-10-20), on `sprint-6`:** S6-1 (ADR-3) and S6-2 —
@@ -173,7 +173,7 @@ cause: winit's one event loop per process (`ARCHITECTURE.md` §4.12). S3-6 is
 measured: nothing is drawn unasked.
 
 **Sprint 8 closed (2026-10-20), 117 assertions.** S8-7: the contract frozen at
-`nimadir:shell@1.0.0`, versions at 1.0.0-beta.1, and `docs/BETA-CHECKLIST.md`
+`bek:host@1.0.0`, versions at 1.0.0-beta.1, and `docs/BETA-CHECKLIST.md`
 — four criteria met, three waiting on the owner (push for CI; Pages; a
 device), so **not tagged**.
 
@@ -187,11 +187,11 @@ readers — Android accessibility waits on GameActivity, with S3-4. Images have
 no alternative text yet: that needs a WIT function, after beta.
 
 **Sprint 7 closed (2026-10-20), 109 assertions.** S7-1: each project vendors
-the WIT (`nimadir new`) instead of fetching a package — nothing to publish,
+the WIT (`bek-app new`) instead of fetching a package — nothing to publish,
 nothing to resolve. S7-2: templates for Rust, C# and Python; an SDK crate of
 helpers is left for after beta. S7-3: `wasm32-wasip2` adopted for new Rust
 apps (one tool fewer, ~2.6× the size); the samples keep `componentize`.
-S7-4: `nimadir new/build/run/check`. S7-5: C# and Python templates, built in
+S7-4: `bek-app new/build/run/check`. S7-5: C# and Python templates, built in
 CI; the Go sample was cut. S7-6: `docs/APPS.md`.
 
 **Sprint 6 closed (2026-10-20), 103 assertions.** Left: a time-zone
@@ -249,7 +249,7 @@ points `wit_bindgen::generate!` at `path: "../../wit"`.
 | S7-1 | Publish the WIT as a package (or vendor it in the SDK) so a guest needs no checkout | M |
 | S7-2 | Rust SDK crate + a `cargo generate` template | M |
 | S7-3 | Evaluate `wasm32-wasip2`, whose rustc output is already a component, to drop the `componentize` step; otherwise ship `componentize` as an installable tool | M |
-| S7-4 | **`nimadir` dev CLI:** `new`, `build`, `run` (the headless harness as a developer's tool), `check` (manifest and imports vs. host version), `pack` (hash for the registry) | L |
+| S7-4 | **`bek-host` dev CLI:** `new`, `build`, `run` (the headless harness as a developer's tool), `check` (manifest and imports vs. host version), `pack` (hash for the registry) | L |
 | S7-5 | C# and Python templates; a Go/TinyGo sample (promised in the README) | M |
 | S7-6 | Docs: your first app, the WIT reference, permissions, publishing to the registry | M |
 
@@ -279,7 +279,7 @@ exit criteria.
 stylesheets, laid out by block, flex and grid — and the host still draws it
 natively, on desktop and phone alike, with no web engine anywhere
 (`docs/adr/0004-native-dom.md`). The contract is `interface dom` in
-`nimadir:shell@1.1.0`; apps built against `1.0` keep working unchanged.
+`bek:host@1.1.0`; apps built against `1.0` keep working unchanged.
 
 **1.1 exit criteria:**
 
@@ -330,7 +330,7 @@ assertions). Left for 1.1: D6-3, on the owner's say.
 | ID | Item | Size |
 |---|---|---|
 | D2-1 | Parser: declarations, selectors, `@media`, custom properties; bounded | L |
-| D2-2 | Cascade: user-agent sheet (`--nimadir-*` theme variables), author sheets, inline, specificity, `!important`, inheritance, `var()`, `em`/`rem` | L |
+| D2-2 | Cascade: user-agent sheet (`--bek-*` theme variables), author sheets, inline, specificity, `!important`, inheritance, `var()`, `em`/`rem` | L |
 | D2-3 | Headless prints computed style | S |
 
 ### D3 — Layout and paint
@@ -384,7 +384,7 @@ closed, CI green on `ff0a56e`; the tag waits on the owner. S9-3 done: the
 `.deb`, Windows installer and `.dmg` carry the webview (the `.deb`'s shell
 opened example.com from an empty directory); the AppImage does not. S9-4
 done: `--a11y`, and the tree read through AT-SPI in reading order, a
-reader's click checking a radio. S9-6 done: `nimadir:shell@1.2.0`
+reader's click checking a radio. S9-6 done: `bek:host@1.2.0`
 (`time-zone`, `utc-offset`, `app-info`), Forward, version and signer on a
 card, `todo` listed. S9-5 done: off-screen paint skipped; on the phone
 (2026-10-22, 120 Hz) a store of 500 cards scrolled from the top to card 466

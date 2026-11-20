@@ -13,7 +13,7 @@ wit_bindgen::generate!({
 
 use std::sync::Mutex;
 
-use nimadir::shell::host_api::{
+use bek::host::host_api::{
     image_load, log, ui_begin, ui_button, ui_checkbox, ui_choice, ui_end, ui_heading, ui_image,
     ui_label, ui_progress, ui_separator, ui_submitted, ui_text_edit,
 };

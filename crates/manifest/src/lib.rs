@@ -4,13 +4,13 @@
 //! Both travel inside the component as custom sections, so an app opened by a
 //! bare address carries them as surely as one from the registry:
 //!
-//! * `nimadir-manifest` — JSON: name, version, the permissions it asks for.
-//! * `nimadir-signature` — the publisher's Ed25519 public key and a signature
+//! * `bek-manifest` — JSON: name, version, the permissions it asks for.
+//! * `bek-signature` — the publisher's Ed25519 public key and a signature
 //!   over every byte before it. It must be the **last** section, which makes
 //!   "what was signed" simply "everything up to here".
 //!
 //! An app's identity is `<publisher>/<name>`, the publisher being derived from
-//! the key. Shared by the host, which reads and verifies, and `nimadir`,
+//! the key. Shared by the host, which reads and verifies, and `bek-host`,
 //! which writes and signs.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
@@ -19,8 +19,8 @@ use sha2::{Digest, Sha256};
 
 pub use ed25519_dalek::SigningKey as Key;
 
-pub const MANIFEST_SECTION: &str = "nimadir-manifest";
-pub const SIGNATURE_SECTION: &str = "nimadir-signature";
+pub const MANIFEST_SECTION: &str = "bek-manifest";
+pub const SIGNATURE_SECTION: &str = "bek-signature";
 
 /// What an app declares about itself.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

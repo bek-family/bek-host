@@ -3,9 +3,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # By hand only: the organization's Actions minutes are limited.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -30,7 +29,7 @@ jobs:
       - run: cargo fmt --all --check
       # The mini-apps are outside the workspace, so `--all` does not reach them.
       - run: for a in counter hello gallery rates store runaway future fetcher fuzz todo probe showcase; do cargo fmt --check --manifest-path mini-apps/$a/Cargo.toml; done
-      - run: cargo clippy -p host -p componentize -p nimadir-cli -p nimadir-manifest --all-targets -- -D warnings
+      - run: cargo clippy -p host -p componentize -p bek-app -p bek-manifest --all-targets -- -D warnings
       - run: cargo clippy -p host --features webview --all-targets -- -D warnings
 
   suite:
@@ -123,12 +122,12 @@ jobs:
       # Under the job's limit, as in `suite`.
       - run: ./run-tests.sh
         timeout-minutes: 30
-      # The templates `nimadir new` writes for the other two languages: made,
+      # The templates `bek-app new` writes for the other two languages: made,
       # built and run, as a developer would.
       - name: C# and Python templates
         run: |
-          cargo build -q -p host -p nimadir-cli
-          tool=$PWD/target/debug/nimadir
+          cargo build -q -p host -p bek-app
+          tool=$PWD/target/debug/bek-app
           cd "$RUNNER_TEMP"
           for lang in csharp python; do
             "$tool" new "demo-$lang" --lang "$lang"

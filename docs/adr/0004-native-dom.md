@@ -1,7 +1,7 @@
 # ADR-4: A native element tree, styled with CSS
 
 **Status:** Accepted (2026-10-21). The plan is `docs/ROADMAP.md`, *Road to
-1.1*; the contract is `interface dom` in `wit/world.wit` (`nimadir:shell@1.1.0`).
+1.1*; the contract is `interface dom` in `wit/world.wit` (`bek:host@1.1.0`).
 
 ## Context
 
@@ -41,7 +41,7 @@ Three ways to get there:
   specificity, inheritance, custom properties and `var()`, and `@media` on
   colour scheme and width. Inline `style`. A built-in user-agent stylesheet
   gives every element a sensible look that follows the system's light or dark
-  theme, through variables the host defines (`--nimadir-*`).
+  theme, through variables the host defines (`--bek-*`).
 - **Laid out by the host**: block, flexbox, grid, absolute positioning and
   floats, by [taffy](https://github.com/DioxusLabs/taffy), pure Rust. Text is
   measured by the renderer through a trait, so layout stays in the core.
@@ -79,7 +79,7 @@ drawn as a `div`, never a broken link.
   256 levels deep, and the stylesheets' rules. Every call is also charged to
   the frame as before.
 - **Consistency is the app's to keep** once it styles itself. The user-agent
-  stylesheet and the `--nimadir-*` variables make following the system the
+  stylesheet and the `--bek-*` variables make following the system the
   easy path, not the only one.
 - **Not in 1.1**: JavaScript (the app's own language is its script),
   `<canvas>`, transforms, animations and transitions, `calc()` beyond what

@@ -1,4 +1,4 @@
-//! Whether a newer nimadir has been released (ROADMAP S8-2).
+//! Whether a newer bek-host has been released (ROADMAP S8-2).
 //!
 //! Asked only when the user asks — the settings page's button, or
 //! `--check-update` — never on its own: a shell that phones home at start is
@@ -8,9 +8,9 @@ use std::io::Read;
 
 use serde::Deserialize;
 
-/// Where releases are announced. `NIMADIR_UPDATE_URL` replaces it — a fork's,
+/// Where releases are announced. `BEK_HOST_UPDATE_URL` replaces it — a fork's,
 /// or the test suite's.
-const RELEASES: &str = "https://api.github.com/repos/Nodirbek-Abdulaxadov/nimadir/releases/latest";
+const RELEASES: &str = "https://api.github.com/repos/bek-family/bek-host/releases/latest";
 
 /// What the check found.
 pub enum Verdict {
@@ -32,12 +32,12 @@ struct Release {
 /// Ask where releases are announced, and compare with this build. Blocks: run
 /// it off the UI thread.
 pub fn check() -> Result<Verdict, String> {
-    let url = std::env::var("NIMADIR_UPDATE_URL").unwrap_or_else(|_| RELEASES.into());
+    let url = std::env::var("BEK_HOST_UPDATE_URL").unwrap_or_else(|_| RELEASES.into());
     crate::resolve::require_tls(&url).map_err(|e| e.to_string())?;
     let response = crate::resolve::http()
         .get(&url)
         // GitHub's API refuses a request with no User-Agent.
-        .set("User-Agent", concat!("nimadir/", env!("CARGO_PKG_VERSION")))
+        .set("User-Agent", concat!("bek-host/", env!("CARGO_PKG_VERSION")))
         .call();
     let response = match response {
         Ok(r) => r,

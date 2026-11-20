@@ -1,6 +1,6 @@
 //! Module 1 — the old web, rendered by the platform's own webview (`wry`).
 //!
-//! This is the one place in nimadir where HTML, CSS and JavaScript exist, and
+//! This is the one place in bek-host where HTML, CSS and JavaScript exist, and
 //! it is quarantined here on purpose. Mini-apps (module 2) never touch it: they
 //! are WASM components that describe native widgets, and nothing about them
 //! changes because this file exists. A web page is simply a *different kind of

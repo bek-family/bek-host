@@ -17,8 +17,8 @@ wit_bindgen::generate!({
 
 use std::hint::black_box;
 
-use nimadir::shell::dom;
-use nimadir::shell::host_api::{image_load, log, storage_set, ui_begin, ui_button, ui_label};
+use bek::host::dom;
+use bek::host::host_api::{image_load, log, storage_set, ui_begin, ui_button, ui_label};
 
 struct Runaway;
 

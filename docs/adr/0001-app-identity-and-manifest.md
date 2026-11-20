@@ -62,7 +62,7 @@ Each publisher holds an Ed25519 key. ID = `<publisher>/<name>`, where
 - \+ Stable across versions and hosts; unforgeable without the key; works for
   raw addresses; and an update is simply "same key, same name, higher
   version" — what the store needs to offer one.
-- − Developers manage a key (`S7-4`'s `nimadir pack` generates and signs). A
+- − Developers manage a key (`S7-4`'s `bek-app pack` generates and signs). A
   lost key is a lost app: there is no recovering an identity, the same
   trade Android's app signing makes.
 
@@ -76,11 +76,11 @@ SHA-256 of the Ed25519 public key, base32, lowercase. Users never see it raw:
 the store shows the app's display name and the publisher's name from the
 registry.
 
-**Manifest.** JSON in a custom section named `nimadir-manifest`, inside the
+**Manifest.** JSON in a custom section named `bek-manifest`, inside the
 component. It travels with the bytes, so an app opened by address has one too,
 and it needs no WIT change. A custom section can be appended to a component
 after it is built, so Rust, C# and Python apps all get theirs from one tool —
-`componentize --manifest` now, `nimadir pack` later.
+`componentize --manifest` now, `bek-app pack` later.
 
 ```json
 {
@@ -97,7 +97,7 @@ already say exactly what it needs, and `S2-6` checks them against what the host
 provides; a second, hand-written statement of the same thing could only
 disagree with the first.
 
-**Signature.** A second custom section, `nimadir-signature`: the public key, and
+**Signature.** A second custom section, `bek-signature`: the public key, and
 an Ed25519 signature over the component with that section removed. Checked at
 load, after the registry's hash (`S2-4`), together with "the manifest's name and
 publisher match the registry entry".

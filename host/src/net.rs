@@ -86,7 +86,7 @@ impl Net {
     pub fn fetch(&mut self, request: Request) -> Result<u32, String> {
         crate::resolve::require_tls(&request.url).map_err(|e| e.to_string())?;
         let origin = origin_of(&request.url)?;
-        if is_local(&origin) && std::env::var_os("NIMADIR_ALLOW_LOCAL_NETWORK").is_none() {
+        if is_local(&origin) && std::env::var_os("BEK_HOST_ALLOW_LOCAL_NETWORK").is_none() {
             return Err(format!(
                 "{origin} is this machine or its local network, which apps may not reach"
             ));
@@ -260,7 +260,7 @@ pub fn origin_of(url: &str) -> Result<String, String> {
 /// Whether an origin names this machine or a private network by address —
 /// `localhost`, loopback, RFC 1918, link-local, unique-local. An app reaching
 /// those with one "Allow" could talk to a developer's database or a router's
-/// admin page. `NIMADIR_ALLOW_LOCAL_NETWORK` lifts it, for the test suite and
+/// admin page. `BEK_HOST_ALLOW_LOCAL_NETWORK` lifts it, for the test suite and
 /// for someone writing an app against a server on their own machine.
 ///
 /// By name only: a public name that resolves to a private address is not

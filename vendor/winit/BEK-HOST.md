@@ -1,4 +1,4 @@
-# winit 0.30.13, patched for nimadir
+# winit 0.30.13, patched for bek-host
 
 The crate as published on crates.io, with one change, so that text typed on
 an Android phone's own keyboard reaches the app (`docs/ROADMAP.md`, S9-2).
@@ -23,6 +23,6 @@ when focus moves — and after Enter, never while typing. GameTextInput restarts
 the keyboard whenever its text is set, which loses its predictions, and the
 reset is posted to the UI thread, so a key committed before it lands would be
 lost. A change that still shows the text being cleared is ignored until the
-reset lands. Every line added is marked `nimadir:`.
+reset lands. Every line added is marked `bek-host:`.
 
 Drop the patch when eframe moves to a winit that hands this on itself.

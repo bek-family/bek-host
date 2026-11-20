@@ -25,7 +25,7 @@ wit_bindgen::generate!({
 
 use std::cell::Cell;
 
-use nimadir::shell::dom;
+use bek::host::dom;
 
 thread_local! {
     static SHEET: Cell<u32> = const { Cell::new(0) };
@@ -54,10 +54,10 @@ struct Probe;
 impl Guest for Probe {
     fn init() {
         // What the host says of the clock (1.2): the suite sets `TZ`.
-        nimadir::shell::host_api::log(&format!(
+        bek::host::host_api::log(&format!(
             "probe: time zone {:?}, {} minutes east of UTC",
-            nimadir::shell::host_api::time_zone(),
-            nimadir::shell::host_api::utc_offset()
+            bek::host::host_api::time_zone(),
+            bek::host::host_api::utc_offset()
         ));
         let root = dom::root(); // #1
         let css = el(root, "textarea", &[("id", "css")], ""); // #2
@@ -135,18 +135,18 @@ impl Guest for Probe {
                     None => e.value.clone(),
                 };
                 if let Err(why) = dom::set_markup(MARKUP - 1, &markup) {
-                    nimadir::shell::host_api::log(&format!("markup: {why}"));
+                    bek::host::host_api::log(&format!("markup: {why}"));
                 }
             } else if e.current == FORM {
                 let line = format!("form {} #{} {:?}", e.kind, e.target, e.value);
-                nimadir::shell::host_api::log(&line);
+                bek::host::host_api::log(&line);
             } else if e.kind == "click" {
-                nimadir::shell::host_api::log(&format!("bounds {:?}", dom::bounds(4)));
+                bek::host::host_api::log(&format!("bounds {:?}", dom::bounds(4)));
             } else if e.kind == "input"
                 && dom::get_attribute(e.target, "id").as_deref() == Some("q")
             {
                 let found = dom::query_all(PAGE.with(Cell::get), &e.value);
-                nimadir::shell::host_api::log(&format!("query {:?}: {found:?}", e.value));
+                bek::host::host_api::log(&format!("query {:?}: {found:?}", e.value));
             } else if e.kind == "input" {
                 let old = SHEET.with(Cell::get);
                 if old != 0 {

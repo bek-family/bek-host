@@ -1,6 +1,6 @@
-# Writing a nimadir app
+# Writing a bek-host app
 
-A nimadir app — a *mini-app* — is a WebAssembly component. The shell loads it,
+A bek-host app — a *mini-app* — is a WebAssembly component. The shell loads it,
 runs it in a sandbox, and draws the UI it describes, natively: no browser and
 no JavaScript behind it. It can be written in Rust, C# or Python, and it reaches nothing
 outside its sandbox except what one file grants it: `wit/world.wit`.
@@ -10,18 +10,18 @@ This guide is for writing apps. How the shell itself is built is in
 
 ## The first one
 
-You need the `nimadir` tool and the shell, `nimadir-shell`
-(`cargo build --release -p nimadir-cli -p host` in this repository puts both in
+You need the `bek-app` tool and the shell, `bek-host`
+(`cargo build --release -p bek-app -p host` in this repository puts both in
 `target/release/`) and, for Rust,
 `rustup target add wasm32-wasip2`.
 
 ```bash
-nimadir new hello-world          # --lang csharp or --lang python for the others
+bek-app new hello-world          # --lang csharp or --lang python for the others
 cd hello-world
-nimadir run                      # builds it and opens it in the shell
+bek-app run                      # builds it and opens it in the shell
 ```
 
-`nimadir new` writes a project that needs nothing from this repository:
+`bek-app new` writes a project that needs nothing from this repository:
 
 | File | What it is |
 |---|---|
@@ -29,7 +29,7 @@ nimadir run                      # builds it and opens it in the shell
 | `manifest.json` | What the app says about itself — name, version, permissions |
 | `wit/world.wit` | Its own copy of the contract: everything it can ask the shell for |
 
-`nimadir build` makes `hello-world.component.wasm`, with the manifest packed
+`bek-app build` makes `hello-world.component.wasm`, with the manifest packed
 inside. That one file is the app: open it from the shell's address bar, list it
 in a registry, or hand it to someone.
 
@@ -85,14 +85,14 @@ shows time passing asks for its next frame: `request-frame(1000)`.
 
 ## A page of elements (`1.1`)
 
-Since `nimadir:shell@1.1.0` an app can build its page the way a web page is
+Since `bek:host@1.1.0` an app can build its page the way a web page is
 built — a tree of elements, styled with CSS — and the shell lays it out and
-draws it natively, with no browser behind it (ADR-4). `nimadir new` writes a
+draws it natively, with no browser behind it (ADR-4). `bek-app new` writes a
 Rust app this way. The page is built once and edited where it changes; what
 the user does arrives as events.
 
 ```rust
-use nimadir::shell::dom;
+use bek::host::dom;
 
 const PAGE: &str = r#"<main class="app">
   <h1>Notes</h1>
@@ -182,9 +182,9 @@ animations, web fonts or `<canvas>` yet.
 
 **The shell's colours** are variables every element can use, and they follow
 the system's light or dark theme — an app that uses them does too:
-`--nimadir-bg`, `--nimadir-surface`, `--nimadir-border`, `--nimadir-text`,
-`--nimadir-muted`, `--nimadir-accent`, `--nimadir-accent-text`,
-`--nimadir-accent-wash`, `--nimadir-danger`, `--nimadir-field`. Every element
+`--bek-bg`, `--bek-surface`, `--bek-border`, `--bek-text`,
+`--bek-muted`, `--bek-accent`, `--bek-accent-text`,
+`--bek-accent-wash`, `--bek-danger`, `--bek-field`. Every element
 also starts with the shell's own look — a button looks like a button — until
 a sheet says otherwise.
 
@@ -223,9 +223,9 @@ The headless shell prints the page as a tree and acts on it by **node
 number**, which a node keeps from frame to frame:
 
 ```bash
-nimadir-shell app.wasm --frames 3 --type "1:7=hello" --enter "1:7" --click "2:12"
-nimadir-shell app.wasm --styles --boxes --viewport 360x640 --dark
-nimadir-shell app.wasm --paint        # what the window would draw
+bek-host app.wasm --frames 3 --type "1:7=hello" --enter "1:7" --click "2:12"
+bek-host app.wasm --styles --boxes --viewport 360x640 --dark
+bek-host app.wasm --paint        # what the window would draw
 ```
 
 `--styles` adds each element's computed style, `--boxes` its layout (with
@@ -272,9 +272,9 @@ derived from a key — which is what storage and remembered permissions are
 kept under, and what a registry can require.
 
 ```bash
-nimadir keygen ~/my-publisher.key        # once; keep it secret, back it up
-nimadir build --key ~/my-publisher.key
-nimadir inspect notes.component.wasm     # what it claims, and who signed it
+bek-app keygen ~/my-publisher.key        # once; keep it secret, back it up
+bek-app build --key ~/my-publisher.key
+bek-app inspect notes.component.wasm     # what it claims, and who signed it
 ```
 
 A component changed after it was signed does not run. A lost key cannot be
@@ -286,16 +286,16 @@ The shell runs headless, printing every frame's UI as text, with taps and
 typing injected:
 
 ```bash
-nimadir-shell notes.component.wasm --frames 3                       # just look
-nimadir-shell notes.component.wasm --input "1:0=milk" --submit "2:0" --frames 4
-nimadir-shell notes.component.wasm --script "1:0" --confirm --frames 4
+bek-host notes.component.wasm --frames 3                       # just look
+bek-host notes.component.wasm --input "1:0=milk" --submit "2:0" --frames 4
+bek-host notes.component.wasm --script "1:0" --confirm --frames 4
 ```
 
 `--script "frame:index"` taps; buttons, tiles and checkboxes share one index
 space, counted in the order the app draws them. `--input "frame:index=text"`
 sets a value; text fields, search fields and choices share the other.
 `--confirm` says yes when the app asks for the network or to open an address.
-`nimadir check app.component.wasm` says whether this shell will run it at all.
+`bek-app check app.component.wasm` says whether this shell will run it at all.
 
 ## Publishing
 
@@ -314,11 +314,11 @@ A registry is a JSON file listing apps, each by name, address and SHA-256:
 The shell refuses a component whose bytes do not match `sha256`, or that was
 signed by anyone but `publisher`. `tools/publish_registry.py` builds one from
 this repository's apps; any static web host can serve it. A shell is pointed at
-a registry with `--registry <url>`, `NIMADIR_REGISTRY`, or an `apps.json` in its
+a registry with `--registry <url>`, `BEK_HOST_REGISTRY`, or an `apps.json` in its
 configuration directory.
 
 ## When the shell is older than the app
 
 The WIT only ever grows. An app built against a newer one that uses something
-this shell lacks is refused with "this app needs a newer nimadir: it uses …" —
+this shell lacks is refused with "this app needs a newer bek-host: it uses …" —
 before it runs, never halfway through.

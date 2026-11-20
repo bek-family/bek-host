@@ -11,11 +11,11 @@ import sys
 root = pathlib.Path(__file__).resolve().parent.parent
 src = (root / "wit/world.wit").read_text(encoding="utf-8")
 
-version = re.search(r"^package nimadir:shell@(\d+)\.(\d+)\.(\d+);", src, re.M)
+version = re.search(r"^package bek:host@(\d+)\.(\d+)\.(\d+);", src, re.M)
 if not version:
-    raise SystemExit("wit/world.wit has no `package nimadir:shell@x.y.z;` line")
+    raise SystemExit("wit/world.wit has no `package bek:host@x.y.z;` line")
 major, minor = int(version.group(1)), int(version.group(2))
-newer = f"package nimadir:shell@{major}.{minor + 1}.0;"
+newer = f"package bek:host@{major}.{minor + 1}.0;"
 
 marker = "    request-frame: func(after-ms: u32);\n"
 if marker not in src:

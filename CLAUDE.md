@@ -47,8 +47,8 @@ The app runs behind GameActivity (S9-2), whose input connection carries the
 soft keyboard's text — NativeActivity's gives key events only, so nothing but
 ASCII could be typed. winit 0.30 drops GameActivity's text events, so the
 workspace patches it (`vendor/winit`, `[patch.crates-io]`; the change is
-described in `vendor/winit/NIMADIR.md`). The only Java of the app's own is
-`dev.nimadir.shell.WebPane` (ADR-6): the platform's WebView for a web page.
+described in `vendor/winit/BEK-HOST.md`). The only Java of the app's own is
+`dev.bek.host.WebPane` (ADR-6): the platform's WebView for a web page.
 
 **On Android the event loop must never end while the process lives**: winit
 makes one per process, and the process outlives the activity. So Back on the
@@ -66,10 +66,10 @@ has nothing to open until `build-mini-apps.sh` runs.** Build the mini-apps
 *before* the host: `host/build.rs` bakes the store into the binary
 (`builtin:store`) only if it exists at that moment.
 
-Outside a checkout the registry comes from `NIMADIR_REGISTRY`, then
+Outside a checkout the registry comes from `BEK_HOST_REGISTRY`, then
 `<config>/apps.json`, then the hosted registry (GitHub Pages, fetched in the
-background; `NIMADIR_HOSTED_REGISTRY` overrides it, empty disables it — the suite
-disables it so it never needs the internet), then the built-in store alone. `NIMADIR_HOME=<dir>` moves
+background; `BEK_HOST_HOSTED_REGISTRY` overrides it, empty disables it — the suite
+disables it so it never needs the internet), then the built-in store alone. `BEK_HOST_HOME=<dir>` moves
 config, data (the log) and caches under one directory — the suite always sets it.
 
 Rebuilding one Rust mini-app is two steps, because `wit-bindgen` emits a *core
@@ -95,7 +95,7 @@ are its assertions in the suite. It bundles CPython (~18 MB), so its **first ope
 compiles for ~30 s**; the engine's on-disk cache (`main::engine`) makes later
 opens ~2 s.
 
-`nimadir` (`tools/nimadir`, package `nimadir-cli`) is the app developer's tool:
+`bek-app` (`tools/bek-app`, package `bek-app`) is the app developer's tool:
 `new` (a Rust, C# or Python project with its own copy of the WIT), `build`
 (Rust via `wasm32-wasip2`, no componentize step), `run`, `check`. `docs/APPS.md`
 is the guide for writing apps; keep it true when the WIT changes.
@@ -103,9 +103,9 @@ is the guide for writing apps; keep it true when the WIT changes.
 Signing an app (ADR-1 — identity is `<publisher>/<name>`, publisher from the key):
 
 ```bash
-./target/debug/nimadir keygen my.key          # keep it secret, back it up
-./target/debug/nimadir pack in.wasm manifest.json out.wasm --key my.key
-./target/debug/nimadir inspect out.wasm
+./target/debug/bek-app keygen my.key          # keep it secret, back it up
+./target/debug/bek-app pack in.wasm manifest.json out.wasm --key my.key
+./target/debug/bek-app inspect out.wasm
 ```
 
 Installers: `cd host && cargo packager --release -f deb` (also `appimage`,
@@ -123,13 +123,13 @@ cargo run -p host -- counter --script "1:0,2:0,3:0,5:1" --frames 8   # headless
 cargo run -p host -- --list                      # the registry, as text
 ```
 
-The binary is **`nimadir-shell`** (package `host`, so `cargo run -p host` still
+The binary is **`bek-host`** (package `host`, so `cargo run -p host` still
 works): `host` is the DNS tool on Linux. A binary built with `--features gui`
 opens a **window** unless you pass
 `--headless`; the headless harness is only the default when the feature is off.
 
 Settings from the command line: `--kept`, `--clear <publisher>/<name>`,
-`--clear-cache`, `--check-update` (`NIMADIR_UPDATE_URL` points it elsewhere) (the same functions as the window's settings page).
+`--clear-cache`, `--check-update` (`BEK_HOST_UPDATE_URL` points it elsewhere) (the same functions as the window's settings page).
 
 Headless flags: `--frames N`, `--script "frame:tap,…"` (inject taps: buttons, tiles,
 checkboxes share one index space), `--submit "frame:field,…"` (Enter on a field),
@@ -170,7 +170,7 @@ through the real binary with `--script` / `--input`, needing no display. To run 
 single case, copy that `check` line's command and run it directly, e.g.:
 
 ```bash
-./target/debug/nimadir-shell store --input "1:0=hell" --script "2:0" --frames 4
+./target/debug/bek-host store --input "1:0=hell" --script "2:0" --frames 4
 ```
 
 The suite rebuilds the host but **not** the mini-apps: it runs
@@ -194,8 +194,8 @@ awkward inputs, 300 frames deep. All stay out of `apps.json`.
 apps built against the old one keep working. Then run
 `tools/sync-fixture-wit.py` (the `future` fixture is the WIT one minor on; the
 suite checks), and update the C# namespace, which carries the version
-(`nimadir.shell.v1_2_0` in `mini-apps/counter-cs/Program.cs` and
-`tools/nimadir/src/templates.rs`).
+(`bek.host.v1_2_0` in `mini-apps/counter-cs/Program.cs` and
+`tools/bek-app/src/templates.rs`).
 
 ## Architecture in brief
 

@@ -39,8 +39,8 @@ mod bindings {
     });
 }
 
-use bindings::nimadir::shell::dom::{Event as WitEvent, Host as DomHost, Rect};
-use bindings::nimadir::shell::host_api::{
+use bindings::bek::host::dom::{Event as WitEvent, Host as DomHost, Rect};
+use bindings::bek::host::host_api::{
     AppDetails as WitAppDetails, AppEntry as WitAppEntry, Host, HttpRequest, HttpResponse,
 };
 use bindings::MiniApp as MiniAppWorld;
@@ -833,7 +833,7 @@ impl MiniApp {
         let component = Component::from_binary(engine, wasm)?;
         if let Some(missing) = newer_than_us(engine, &component) {
             return Err(anyhow!(
-                "this app needs a newer nimadir: it uses {missing}, which nimadir {} \
+                "this app needs a newer bek-host: it uses {missing}, which bek-host {} \
                  (WIT {}) does not have",
                 env!("CARGO_PKG_VERSION"),
                 crate::wit_package()
@@ -976,7 +976,7 @@ impl MiniApp {
     }
 }
 
-/// What a component asks of `nimadir:shell` that this host does not provide,
+/// What a component asks of `bek:host` that this host does not provide,
 /// named for a person — `None` when everything it asks for is here.
 ///
 /// Checked before linking, because the linker's own account of it ("a matching

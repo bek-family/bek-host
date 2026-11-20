@@ -1,4 +1,4 @@
-//! nimadir — a native app shell that loads sandboxed WASM mini-apps on demand
+//! bek-host — a native app shell that loads sandboxed WASM mini-apps on demand
 //! and renders their UI natively. No web stack on the mini-app path: HTML, CSS
 //! and JS exist only in the optional webview module, for old web pages.
 //!
@@ -29,13 +29,13 @@ use host::registry;
 use host::shell::Shell;
 use host::ui::{FrameInput, UiCmd};
 
-const USAGE: &str = "usage: nimadir-shell [<address> | <listed-app-name>] \
+const USAGE: &str = "usage: bek-host [<address> | <listed-app-name>] \
 [--list] [--headless] [--frames N] [--script \"frame:btn,...\"] \
 [--input \"frame:field=text\"] [--submit \"frame:field,...\"] [--back \"frame,...\"] [--forward \"frame,...\"] [--new-tab \"frame,...\"] [--tab \"frame:n,...\"] [--close-tab \"frame:n,...\"] [--reload \"frame,...\"] [--confirm] \
 [--click \"frame:node,...\"] [--type \"frame:node=text\"] [--enter \"frame:node,...\"] \
 [--styles] [--boxes] [--paint] [--a11y] [--dark] [--touch] [--viewport WxH] \
 [--registry <path-or-url>] [--timing] [--version]\n\
-       nimadir-shell --kept | --clear <publisher>/<name> | --clear-cache | --check-update\n\
+       bek-host --kept | --clear <publisher>/<name> | --clear-cache | --check-update\n\
 an address is a .wasm component (path or URL) or a web page URL";
 
 fn main() -> Result<()> {
@@ -101,14 +101,14 @@ fn main() -> Result<()> {
                 println!("cleared what {identity} kept");
                 return Ok(());
             }
-            // Whether a newer nimadir is out — asked only when asked for.
+            // Whether a newer bek-host is out — asked only when asked for.
             "--check-update" => {
                 match host::update::check().map_err(|e| anyhow::anyhow!(e))? {
                     host::update::Verdict::Current => {
-                        println!("nimadir {} is the newest", env!("CARGO_PKG_VERSION"))
+                        println!("bek-host {} is the newest", env!("CARGO_PKG_VERSION"))
                     }
                     host::update::Verdict::Newer { version, page } => {
-                        println!("nimadir {version} is out: {page}")
+                        println!("bek-host {version} is out: {page}")
                     }
                 }
                 return Ok(());
@@ -120,7 +120,7 @@ fn main() -> Result<()> {
             }
             "--version" | "-V" => {
                 println!(
-                    "nimadir {} (WIT {})",
+                    "bek-host {} (WIT {})",
                     env!("CARGO_PKG_VERSION"),
                     host::wit_package()
                 );
@@ -319,7 +319,7 @@ fn main() -> Result<()> {
 
 /// Print the registry — the text form of the home screen.
 fn print_home(apps: &[registry::AppEntry], source: &str) {
-    println!("nimadir — mini-apps ({source}):\n");
+    println!("bek-host — mini-apps ({source}):\n");
     if apps.is_empty() {
         println!("  (none listed)");
         return;

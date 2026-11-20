@@ -12,7 +12,7 @@ wit_bindgen::generate!({
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use nimadir::shell::host_api::{log, now_millis, open_app, request_frame, ui_button, ui_label};
+use bek::host::host_api::{log, now_millis, open_app, request_frame, ui_button, ui_label};
 
 /// When `init` ran, by the host's clock.
 static STARTED: AtomicI64 = AtomicI64::new(0);

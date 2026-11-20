@@ -1,7 +1,7 @@
 //! `future` — a **test fixture**, not an app: a mini-app built against a newer
 //! WIT than the host implements (`wit/` here is the real contract plus one
 //! function). Opening it must fail with a sentence that says the app needs a
-//! newer nimadir, not a linker error.
+//! newer bek-host, not a linker error.
 //!
 //! Like `runaway`, it stays out of `apps.json` and is opened by path.
 
@@ -10,7 +10,7 @@ wit_bindgen::generate!({
     path: "wit",
 });
 
-use nimadir::shell::host_api::{from_the_future, now_millis, ui_label};
+use bek::host::host_api::{from_the_future, now_millis, ui_label};
 
 struct Future;
 

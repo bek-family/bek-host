@@ -12,8 +12,8 @@ means not run anywhere yet.
 | 1 | **Installable** — Windows, macOS, Linux, Android, outside a checkout | **Partly.** `.deb` built and checked: it installs a shell that opens on its built-in store from an empty directory. On Windows and macOS the shell builds and the whole headless suite passes in CI (120 assertions). **Every installer builds in CI** (a hand-started release run, 2026-10-21): `.deb`, AppImage (it fails only in linuxdeploy on the dev machine), NSIS `-setup.exe`, `.dmg` (aarch64, unsigned), APK and AAB; the CI-built `.deb`'s shell runs from an empty directory. The Windows and macOS installers have **not been installed or run** on a real machine. Android APK and AAB build (API 36) and **run on an Android 16 phone** (2026-10-21): the smoke test passes, and the store, storage, a network grant against the real cbu.uz, typing and settings were driven by hand. That run found twelve bugs, all fixed. |
 | 2 | **Trusted downloads** — remote components checked against a hash from a registry over HTTPS | **Met.** HTTPS only (loopback excepted); SHA-256 pins; publisher pins; signatures. The hosted registry is live on Pages (2026-10-21): the installed `.deb`'s shell lists its six apps and opens `counter` from it, the hash checked. |
 | 3 | **Real apps** — data kept, network declared, real layout, the user decides | **Met.** Storage (ADR-2), `fetch` (ADR-3) with grants, groups and widgets, images; `rates` uses all of it against the real cbu.uz. |
-| 4 | **Outside developers** | **Met for Rust and C#** (`nimadir new/build/run/check`, `docs/APPS.md`); the Python template builds only in CI, **unverified** here. |
-| 5 | **Stable contract** | **Met.** `nimadir:shell@1.0.0`, additive-only by minor versions; a newer app is refused with the functions it lacks named. |
+| 4 | **Outside developers** | **Met for Rust and C#** (`bek-app new/build/run/check`, `docs/APPS.md`); the Python template builds only in CI, **unverified** here. |
+| 5 | **Stable contract** | **Met.** `bek:host@1.0.0`, additive-only by minor versions; a newer app is refused with the functions it lacks named. |
 | 6 | **CI on every PR** | **Met** (2026-10-21, on pushes to `main`): fmt and clippy, the suite on Linux, macOS and Windows (120 passed each), the Android build, and the C#/Python job are green. One run of the C#/Python job hung (below); its rerun passed. The first run failed on macOS (bash 3.2; NativeAOT-LLVM has no macOS build) and on the webview build's dead code; all fixed. |
 | 7 | **Bounded** | **Met.** Time, memory, output, nesting, image size, downloads, network; idle and background drawing; the security review's four fixes. |
 
@@ -45,8 +45,8 @@ means not run anywhere yet.
 
 1. ~~Push and let CI run~~ — done 2026-10-21; green on every job.
 2. ~~Switch on GitHub Pages~~ — done 2026-10-21; `registry.yml` publishes
-   the hosted registry. Optionally add a `NIMADIR_SIGNING_KEY` secret
-   (`nimadir keygen`) to sign the samples.
+   the hosted registry. Optionally add a `BEK_HOST_SIGNING_KEY` secret
+   (`bek-app keygen`) to sign the samples.
 3. ~~Enable private vulnerability reporting~~ — on (checked 2026-10-21
    through the API), as `SECURITY.md` says.
 4. ~~Plug in the phone and run the smoke test~~ — done 2026-10-21 on an
@@ -56,6 +56,6 @@ means not run anywhere yet.
    is a draft until published by hand:
 
 ```bash
-git tag -a v1.0.0-beta.1 -m "nimadir 1.0.0-beta.1"
+git tag -a v1.0.0-beta.1 -m "bek-host 1.0.0-beta.1"
 git push origin v1.0.0-beta.1      # release.yml builds every installer into a draft
 ```

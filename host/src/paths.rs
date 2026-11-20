@@ -17,26 +17,26 @@ pub fn set_root(dir: PathBuf) {
     let _ = ROOT.set(dir);
 }
 
-/// `set_root`, or else `NIMADIR_HOME` — which is how the test suite keeps the
+/// `set_root`, or else `BEK_HOST_HOME` — which is how the test suite keeps the
 /// shell away from the real configuration of whoever runs it.
 fn root() -> Option<PathBuf> {
     ROOT.get()
         .cloned()
-        .or_else(|| std::env::var_os("NIMADIR_HOME").map(PathBuf::from))
+        .or_else(|| std::env::var_os("BEK_HOST_HOME").map(PathBuf::from))
 }
 
 /// What the user configures: an `apps.json` here replaces the default registry.
 pub fn config_dir() -> Option<PathBuf> {
     root()
         .map(|r| r.join("config"))
-        .or_else(|| dirs::config_dir().map(|d| d.join("nimadir")))
+        .or_else(|| dirs::config_dir().map(|d| d.join("bek-host")))
 }
 
 /// What the shell keeps: its log, and later per-app storage.
 pub fn data_dir() -> Option<PathBuf> {
     root()
         .map(|r| r.join("data"))
-        .or_else(|| dirs::data_local_dir().map(|d| d.join("nimadir")))
+        .or_else(|| dirs::data_local_dir().map(|d| d.join("bek-host")))
 }
 
 /// What the shell can always fetch or build again: downloaded components,
@@ -44,5 +44,5 @@ pub fn data_dir() -> Option<PathBuf> {
 pub fn cache_dir() -> Option<PathBuf> {
     root()
         .map(|r| r.join("cache"))
-        .or_else(|| dirs::cache_dir().map(|d| d.join("nimadir")))
+        .or_else(|| dirs::cache_dir().map(|d| d.join("bek-host")))
 }

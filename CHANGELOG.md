@@ -7,8 +7,19 @@ beta is `docs/ROADMAP.md`.
 
 ## [Unreleased]
 
+### Changed
+- **The project is bek-host**, in the `bek-family` organization
+  (`github.com/bek-family/bek-host`), the system of the Bek phone's apps.
+  Every name follows: the shell is `bek-host`, the developer tool `bek-app`,
+  the manifest crate `bek-manifest`, the WIT package `bek:host@1.2.0`, the
+  page's theme variables `--bek-*`, the environment variables `BEK_HOST_*`,
+  the signature's section `bek-signature`, Android's `dev.bek.host`. A
+  component built against the package's former name has to be built again.
+- The CI workflows run by hand only (`workflow_dispatch`), as every
+  repository of the organization's does: its Actions minutes are limited.
+
 ### Added
-- **The contract is `nimadir:shell@1.2.0`**, adding to `host-api`:
+- **The contract is `bek:host@1.2.0`**, adding to `host-api`:
   `time-zone` and `utc-offset` (the user's zone, IANA, and the minutes east of
   UTC now), and `app-info` (a listed app's version and publisher, from the
   registry). Apps built for `1.0` and `1.1` run unchanged.
@@ -52,7 +63,7 @@ out and draws itself — no web engine. Apps built for `1.0` run unchanged.
 - The installers open web pages: the `.deb`, the Windows installer and the
   `.dmg` are built with the webview (the `.deb` depends on WebKitGTK). The
   AppImage is not, since WebKitGTK's helper processes live at absolute paths.
-- **`interface dom`** in the WIT, now `nimadir:shell@1.1.0`: a retained
+- **`interface dom`** in the WIT, now `bek:host@1.1.0`: a retained
   element tree an app builds and edits — elements, text, attributes, classes,
   inline style, stylesheets, listeners, and events read with `events()`.
   Apps built against `1.0` link and run unchanged.
@@ -66,7 +77,7 @@ out and draws itself — no web engine. Apps built for `1.0` run unchanged.
   specificity, `!important`, inheritance, custom properties and `var()`,
   `calc()`, relative units, colours, `@media` on width, orientation, colour
   scheme and hover. A built-in sheet styles every element and follows the
-  system's dark theme through `--nimadir-*` variables an app can use too.
+  system's dark theme through `--bek-*` variables an app can use too.
   What a sheet cannot say is skipped and logged.
 - `query-all` finds nodes by selector.
 - **Layout and drawing**: the tree is laid out by taffy — block, flex, grid,
@@ -93,7 +104,7 @@ out and draws itself — no web engine. Apps built for `1.0` run unchanged.
 - **The start page is built on the tree**: cards in a grid, each an
   `<a href>`; searching hides what does not match; Enter opens the one match
   or a typed address.
-- `nimadir new` writes a Rust app built on the tree, from markup and a
+- `bek-app new` writes a Rust app built on the tree, from markup and a
   stylesheet; `docs/APPS.md` has the guide.
 - `[hidden]` hides whatever display a sheet gives the element.
 - **Bounded and fast** (D6): the fuzz fixture drives every `dom` function on
@@ -150,7 +161,7 @@ What it was held to, and what it ships without: `docs/BETA-CHECKLIST.md`.
 - **Signed apps** (ADR-1). A component may carry a manifest and its
   publisher's Ed25519 signature; one changed after signing, or signed by
   someone other than its registry entry names, is refused before it is
-  compiled. `nimadir` makes keys, adds manifests and signs.
+  compiled. `bek-host` makes keys, adds manifests and signs.
 - Remote components and registries are fetched over HTTPS only; plain http
   is allowed to this machine alone. A registry entry may pin its component's
   SHA-256, and bytes that differ are refused before they are compiled.
@@ -173,7 +184,7 @@ What it was held to, and what it ships without: `docs/BETA-CHECKLIST.md`.
   Android read from the platform, where no environment variable says it.
 - A Reload button in the chrome (`--reload` headlessly): the app afresh,
   without a trip home.
-- **`nimadir`, the developer tool** (it absorbs `nimadir-pack`): `new` makes a
+- **`bek-app`, the developer tool** (it absorbs `bek-app-pack`): `new` makes a
   Rust, C# or Python app with its own copy of the WIT, so it builds outside
   this repository; `build` (Rust via `wasm32-wasip2`, no componentize step),
   `run`, `check`, plus `keygen` / `pack` / `inspect`.
@@ -184,7 +195,7 @@ What it was held to, and what it ships without: `docs/BETA-CHECKLIST.md`.
   rates and a converter, in Uzbek, Russian or English, working offline from
   the last rates it kept.
 - `build-mini-apps.sh` packs an app's `manifest.json` into it, and signs it
-  when `NIMADIR_SIGNING_KEY` names a key; the registry workflow can sign from
+  when `BEK_HOST_SIGNING_KEY` names a key; the registry workflow can sign from
   a secret, and the published registry then pins each publisher.
 - **Network for apps** (ADR-3): `fetch` / `fetch-poll`, to origins an app's
   manifest declares, once the user allows — asked in the chrome, remembered
@@ -197,7 +208,7 @@ What it was held to, and what it ships without: `docs/BETA-CHECKLIST.md`.
 - **Images**: `image-load` hands PNG or JPEG over once, `ui-image` draws it
   by number. 4096 pixels a side, 8 megapixels an app, checked from the
   header before anything is decoded.
-- **Settings page** (`nimadir:settings`, linked from the store): what each
+- **Settings page** (`bek:settings`, linked from the store): what each
   app keeps, the caches, clearing either. `--kept`, `--clear` and
   `--clear-cache` do the same from the command line.
 - **Storage** (ADR-2): `storage-get` / `-set` / `-remove` / `-keys`. Kept
@@ -205,14 +216,14 @@ What it was held to, and what it ships without: `docs/BETA-CHECKLIST.md`.
   identity; memory-only for any other. 1 MiB per app. `counter` keeps its
   count this way when it is signed.
 - The shell opens on a start page from any directory: the store is built
-  into the binary, and the registry is looked for in `NIMADIR_REGISTRY` and
+  into the binary, and the registry is looked for in `BEK_HOST_REGISTRY` and
   the user's config directory, not only the working directory.
 - Pinned remote components are cached by hash and open again offline.
 - **A hosted registry.** `tools/publish_registry.py` builds one with every
   entry pinned; a Pages workflow publishes it. A shell with no registry of its
   own opens on the copy saved last time and refreshes it in the background.
 - `--version`; a log of navigations, failures and panics in the data
-  directory; `NIMADIR_HOME` to put config, data and caches under one root.
+  directory; `BEK_HOST_HOME` to put config, data and caches under one root.
 - `LICENSE` (MIT, as the README always said), this changelog, and
   `SECURITY.md`.
 - `docs/ROADMAP.md`: the sprints from MVP to beta, and what beta is held to;
@@ -231,12 +242,12 @@ What it was held to, and what it ships without: `docs/BETA-CHECKLIST.md`.
   in N ms. `hello` uses it to show how long it has been open.
 
 ### Changed
-- **The contract is `nimadir:shell@1.0.0`**, frozen: from here it only
+- **The contract is `bek:host@1.0.0`**, frozen: from here it only
   grows, a minor version at a time, and wasmtime links an app built against
   `1.0` to any `1.x` shell. Apps built against `0.1.0` need rebuilding — none
   had been published.
-- The shell, the `nimadir` tool and the Android app are version 1.0.0-beta.1.
-- The shell's binary is `nimadir-shell`: `host`, the package's name, is the
+- The shell, the `bek-host` tool and the Android app are version 1.0.0-beta.1.
+- The shell's binary is `bek-host`: `host`, the package's name, is the
   DNS tool on Linux, which an installed shell must not shadow.
 - The window follows the system's light or dark theme; light where the
   system does not say.
@@ -279,7 +290,7 @@ What it was held to, and what it ships without: `docs/BETA-CHECKLIST.md`.
     It now follows the desktop's preference from the XDG portal, live.
   - The window was still called "wasm-shell", and its app id matched no
     installed `.desktop` file, so a desktop could not give it its icon. It is
-    "gallery — nimadir" now, app id `nimadir-shell`.
+    "gallery — bek-host" now, app id `bek-host`.
   - Text and buttons touched the window's edges; there is an 8 pt margin.
 - Uzbek Latin's oʻ and gʻ (U+02BB) drew as boxes: none of egui's bundled
   fonts has the character. Noto Sans is bundled as a fallback for it.

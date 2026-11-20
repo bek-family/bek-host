@@ -1,6 +1,6 @@
 //! `store` — the shell's start page, and the point of the whole exercise.
 //!
-//! nimadir's home screen used to be host code: a list drawn by `gui.rs` that
+//! bek-host's home screen used to be host code: a list drawn by `gui.rs` that
 //! only the host could change. This replaces it with a **mini-app** — the same
 //! sandbox, the same `wit/world.wit`, no privileges the counter does not have.
 //! The host stopped owning the start page; it now just runs whichever app is
@@ -22,33 +22,33 @@ wit_bindgen::generate!({
     path: "../../wit",
 });
 
-use nimadir::shell::dom;
-use nimadir::shell::host_api::{app_info, list_apps, log, open_app, AppEntry};
+use bek::host::dom;
+use bek::host::host_api::{app_info, list_apps, log, open_app, AppEntry};
 
 const STYLE: &str = "
 .home { max-width: 880px; margin: 0 auto; padding: 48px 16px 24px;
         display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .wordmark { font-size: 44px; margin: 0; letter-spacing: -1px; }
 #q { width: 100%; max-width: 560px; padding: 12px 18px; border-radius: 24px; }
-.count { margin: 0; color: var(--nimadir-muted); font-size: 13px; }
+.count { margin: 0; color: var(--bek-muted); font-size: 13px; }
 .grid { width: 100%; display: grid; gap: 12px;
         grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
 .tile { display: flex; flex-direction: column; gap: 6px; padding: 14px;
-        border-radius: 12px; background: var(--nimadir-surface);
-        border: 1px solid transparent; color: var(--nimadir-text);
+        border-radius: 12px; background: var(--bek-surface);
+        border: 1px solid transparent; color: var(--bek-text);
         text-decoration: none; cursor: pointer; }
-.tile:hover { border-color: var(--nimadir-border); background: var(--nimadir-accent-wash); }
-.tile:active { border-color: var(--nimadir-accent); }
+.tile:hover { border-color: var(--bek-border); background: var(--bek-accent-wash); }
+.tile:active { border-color: var(--bek-accent); }
 .badge { width: 32px; height: 32px; border-radius: 50%; display: flex;
          align-items: center; justify-content: center; color: #fff;
          font-weight: 700; font-size: 15px; }
 .name { font-weight: 600; }
-.about { color: var(--nimadir-muted); font-size: 13px; }
-.meta { color: var(--nimadir-muted); font-size: 11px; }
+.about { color: var(--bek-muted); font-size: 13px; }
+.meta { color: var(--bek-muted); font-size: 11px; }
 .open { width: 100%; max-width: 560px; }
-.open .badge { background: var(--nimadir-accent); }
-.empty { color: var(--nimadir-muted); margin: 8px 0; }
-.settings { color: var(--nimadir-muted); font-size: 13px; }
+.open .badge { background: var(--bek-accent); }
+.empty { color: var(--bek-muted); margin: 8px 0; }
+.settings { color: var(--bek-muted); font-size: 13px; }
 ";
 
 /// One per app badge, by its name: colour is decoration, and also the
@@ -85,14 +85,14 @@ impl Guest for Store {
         let _ = dom::set_markup(
             root,
             "<main class=\"home\">\
-             <h1 class=\"wordmark\">nimadir</h1>\
+             <h1 class=\"wordmark\">bek-host</h1>\
              <input type=\"search\" id=\"q\" placeholder=\"Search apps, or type an address\">\
              <p class=\"count\"></p>\
              <a class=\"tile open\" id=\"open\" hidden><span class=\"badge\" aria-hidden=\"true\">&gt;</span>\
              <span class=\"name\">Open address</span><span class=\"about\"></span></a>\
              <div class=\"grid\"></div>\
              <p class=\"empty\" hidden></p>\
-             <a class=\"settings\" href=\"nimadir:settings\">Settings</a>\
+             <a class=\"settings\" href=\"bek:settings\">Settings</a>\
              </main>",
         );
         let one = |sel: &str| dom::query_all(root, sel).first().copied().unwrap_or(0);

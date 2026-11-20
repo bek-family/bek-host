@@ -48,7 +48,7 @@ pub fn run(shell: Shell) -> Result<()> {
         eframe::NativeOptions {
             // The installed .desktop file's name: what a desktop matches the
             // window against for its icon and its place in the dock.
-            viewport: egui::ViewportBuilder::default().with_app_id("nimadir-shell"),
+            viewport: egui::ViewportBuilder::default().with_app_id("bek-host"),
             // A child webview attaches only to an X11 window (`webview::
             // check_parent`), so a build that opens web pages asks for
             // XWayland on a Wayland desktop instead of refusing every page
@@ -105,7 +105,7 @@ fn run_with(mut shell: Shell, native_options: eframe::NativeOptions) -> Result<(
     let android_app = native_options.android_app.clone();
 
     eframe::run_native(
-        "nimadir",
+        "bek-host",
         native_options,
         Box::new(move |cc| {
             install_theme(&cc.egui_ctx);
@@ -548,7 +548,7 @@ impl ShellApp {
             .show(ui, |ui| {
                 ui.heading(t(self.lang, Text::Settings));
                 ui.weak(format!(
-                    "nimadir {} — WIT {}",
+                    "bek-host {} — WIT {}",
                     env!("CARGO_PKG_VERSION"),
                     crate::wit_package()
                 ));
@@ -937,10 +937,10 @@ impl ShellApp {
         // "Page — browser", the way a browser's tab reads; the start page is
         // just the shell's name.
         let want = match &self.shell.view {
-            View::Home => "nimadir".to_string(),
-            View::App { .. } if self.shell.is_start_page() => "nimadir".to_string(),
-            View::App { title, .. } | View::WebPage { title, .. } => format!("{title} — nimadir"),
-            View::Settings => format!("{} — nimadir", t(self.lang, Text::Settings)),
+            View::Home => "bek-host".to_string(),
+            View::App { .. } if self.shell.is_start_page() => "bek-host".to_string(),
+            View::App { title, .. } | View::WebPage { title, .. } => format!("{title} — bek-host"),
+            View::Settings => format!("{} — bek-host", t(self.lang, Text::Settings)),
         };
         if want != self.last_title {
             ui.ctx()
@@ -987,7 +987,7 @@ impl ShellApp {
         }
 
         let (title, src) = match &self.shell.view {
-            View::Home => ("nimadir".to_string(), String::new()),
+            View::Home => ("bek-host".to_string(), String::new()),
             // Titled as its address, so no title row: the page has a heading.
             View::Settings => (SETTINGS_PAGE.to_string(), SETTINGS_PAGE.to_string()),
             View::App { title, src, .. } => (title.clone(), src.clone()),

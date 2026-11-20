@@ -1,4 +1,4 @@
-# nimadir — a native app shell that runs sandboxed WASM **component** mini-apps
+# bek-host — a native app shell that runs sandboxed WASM **component** mini-apps
 
 An MVP of a "super-app / application-OS" idea: a **native** desktop shell that
 loads **WebAssembly mini-apps on demand** and renders their UI natively, with
@@ -15,7 +15,7 @@ There is now a second, optional module for **the old web**: a page you point the
 address bar at opens in the platform's own webview. That is a compatibility
 shim, not a retreat — it is a separate cargo feature, confined to one file, and
 mini-apps cannot reach it. The claim is unchanged where it counts: **writing an
-app for nimadir involves no web stack at all.**
+app for bek-host involves no web stack at all.**
 
 The host is Rust: it embeds **Wasmtime** (WASM runtime, Component Model) and, for
 the window, **egui** (pure-Rust, GPU-rendered, no DOM). Mini-apps can be written
@@ -30,7 +30,7 @@ both **Rust** and **C# (.NET)**, run by the same host with no changes.
 │    ┌──────────────── Wasmtime component sandbox ───────────┐   │
 │    │  mini-app.wasm  — a WASM *component* (untrusted)       │   │
 │    │  exports:  init(), update()                           │   │
-│    │  imports:  nimadir:shell/host-api                      │   │
+│    │  imports:  bek:host/host-api                      │   │
 │    │            (log, ui-label, ui-button, ui-text-edit,    │   │
 │    │             ui-heading, ui-search-field, ui-tile,      │   │
 │    │             now-millis, list-apps, open-app)           │   │
@@ -158,7 +158,7 @@ read, on the screen you were already on.
 ### Two modules, one window
 
 A web page is rendered by the platform's own webview (`wry` — **not** Tauri,
-which would bring an application framework that fights the host loop nimadir
+which would bring an application framework that fights the host loop bek-host
 already owns). It is built as a **child** of the eframe window covering exactly
 the page area, so the chrome above stays egui's and keeps working while a page
 is open.
@@ -216,7 +216,7 @@ link cannot take the shell down.
 This is the entire contract, and it is one file — [`wit/world.wit`](wit/world.wit):
 
 ```wit
-package nimadir:shell@1.0.0;
+package bek:host@1.0.0;
 
 interface host-api {
     record app-entry { name: string, source: string, description: string }
@@ -299,13 +299,13 @@ with the built-in list.
 ## How to write your own mini-app
 
 ```bash
-cargo build --release -p host -p nimadir-cli      # the shell, and the developer tool
+cargo build --release -p host -p bek-app      # the shell, and the developer tool
 rustup target add wasm32-wasip2                    # once, for Rust apps
-./target/release/nimadir new my-app               # or --lang csharp / --lang python
-cd my-app && ../target/release/nimadir run        # build it, open it in the shell
+./target/release/bek-app new my-app               # or --lang csharp / --lang python
+cd my-app && ../target/release/bek-app run        # build it, open it in the shell
 ```
 
-The project `nimadir new` writes carries its own copy of the WIT, so it builds
+The project `bek-app new` writes carries its own copy of the WIT, so it builds
 anywhere — no checkout of this repository. `docs/APPS.md` is the guide: how an
 app draws, what it may do and how it asks (storage, the network), signing,
 testing without a screen, and publishing to a registry.
@@ -325,7 +325,7 @@ its bindings from the very same `wit/world.wit`:
 
 ```csharp
 using MiniAppWorld;
-using static MiniAppWorld.wit.Imports.nimadir.shell.v0_1_0.IHostApiImports;
+using static MiniAppWorld.wit.Imports.bek.host.v0_1_0.IHostApiImports;
 
 public class MiniAppWorldExportsImpl : IMiniAppWorldExports
 {
@@ -448,7 +448,7 @@ is `docs/BETA-CHECKLIST.md`.
 ## MVP status — milestones verified (now over the Component Model)
 
 - **M1 — native shell.** Host builds and runs; egui window backend builds (feature `gui`).
-- **M2 — typed boundary, both directions.** Host implements `nimadir:shell/host-api`
+- **M2 — typed boundary, both directions.** Host implements `bek:host/host-api`
   (`log` / `ui-label` / `ui-button` / `now-millis`); the guest imports it and exports
   `init` / `update`. The canonical ABI moves strings/bools — **no JS, no DOM, no
   `(ptr, len)`, no manual memory reads.**

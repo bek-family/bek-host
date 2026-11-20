@@ -17,7 +17,7 @@
     <application
         android:enableOnBackInvokedCallback="false"
         android:usesCleartextTraffic="true"
-        android:label="nimadir"
+        android:label="bek-host"
         android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
         <!-- configChanges: every change there is, since the shell handles
@@ -36,7 +36,7 @@
 
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="nimadir_android" />
+                android:value="bek_host_android" />
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -498,7 +498,7 @@ fn control(
 /// The host's accent, as the element's variables have it.
 fn accent(s: &Style) -> Color {
     s.vars
-        .get("--nimadir-accent")
+        .get("--bek-accent")
         .and_then(|v| values::color(v, s.color))
         .unwrap_or(s.color)
 }

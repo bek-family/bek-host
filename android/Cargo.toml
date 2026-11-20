@@ -1,9 +1,9 @@
 [package]
-name = "nimadir-android"
+name = "bek-host-android"
 version = "1.1.0-beta.1"
 edition = "2021"
 publish = false
-description = "The Android front door onto the nimadir shell"
+description = "The Android front door onto the bek-host shell"
 
 # Android loads the app as a shared library and calls its `android_main`.
 # Packaged by the Gradle project in this directory — see build.sh.

@@ -1,6 +1,6 @@
 # Security policy
 
-nimadir runs code it downloads. The sandbox is the product, so a hole in it is
+bek-host runs code it downloads. The sandbox is the product, so a hole in it is
 the most important kind of bug this project can have.
 
 ## Reporting a vulnerability

@@ -19,7 +19,7 @@ wit_bindgen::generate!({
 });
 
 // The generated host imports — our capability set — as ordinary functions.
-use nimadir::shell::host_api::{log, now_millis, storage_get, storage_set, ui_button, ui_label};
+use bek::host::host_api::{log, now_millis, storage_get, storage_set, ui_button, ui_label};
 
 /// App state, owned by the guest.
 static COUNT: AtomicI32 = AtomicI32::new(0);

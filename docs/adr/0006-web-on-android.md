@@ -18,7 +18,7 @@ Java code now, and so a place to put a little more.
 ## Decision
 
 **The platform's `android.webkit.WebView`, through one small Java class**,
-`dev.nimadir.shell.WebPane`, driven from Rust over JNI (`android_web.rs`):
+`dev.bek.host.WebPane`, driven from Rust over JNI (`android_web.rs`):
 
 - `show(activity, url, x, y, w, h)` puts a WebView over the page area —
   physical pixels from the window's corner, the same rectangle the desktop

@@ -1,5 +1,5 @@
 // No Java or Kotlin here: the activity is the platform's own NativeActivity,
-// and everything it runs is libnimadir_android.so, which build.sh puts in
+// and everything it runs is libbek_host_android.so, which build.sh puts in
 // src/main/jniLibs before Gradle is called.
 plugins {
     id("com.android.application")
@@ -7,9 +7,9 @@ plugins {
 
 // Release signing comes from the environment, so no key is ever in the tree.
 // Without it the release AAB is unsigned, ready for Play App Signing.
-val releaseKeystore = providers.environmentVariable("NIMADIR_KEYSTORE")
-val releasePassword = providers.environmentVariable("NIMADIR_KEYSTORE_PASSWORD")
-val releaseAlias = providers.environmentVariable("NIMADIR_KEY_ALIAS").orElse("nimadir")
+val releaseKeystore = providers.environmentVariable("BEK_HOST_KEYSTORE")
+val releasePassword = providers.environmentVariable("BEK_HOST_KEYSTORE_PASSWORD")
+val releaseAlias = providers.environmentVariable("BEK_HOST_KEY_ALIAS").orElse("bek-host")
 
 // The shell's version is the host crate's — what `--version`, the log and the
 // update check say — so there is one place to bump it.
@@ -45,7 +45,7 @@ val appVersionName = providers.gradleProperty("versionName").orElse(shellVersion
 
 android {
     // A placeholder, as in Cargo.toml. Once on Play it can never change.
-    namespace = "dev.nimadir.shell"
+    namespace = "dev.bek.host"
     compileSdk = 36
     // The NDK build.sh used, so Gradle can strip the library it packages
     // (50 MB with symbols) — it keeps the unstripped copy for crash reports.
@@ -60,7 +60,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.nimadir.shell"
+        applicationId = "dev.bek.host"
         minSdk = 28
         // The API level Play requires is raised every year; cargo-apk could
         // not follow it past what the NDK lists, which is why this exists.

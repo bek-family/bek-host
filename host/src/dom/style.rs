@@ -28,21 +28,21 @@ const MAX_VAR_DEPTH: usize = 16;
 /// The host's own stylesheet: what every element looks like before the app
 /// says otherwise, in the system's light or dark theme. The colours are the
 /// window's palette (`gui.rs`, `mod palette`), exposed as variables the app
-/// may use as well: `--nimadir-text`, `--nimadir-accent`, …
+/// may use as well: `--bek-text`, `--bek-accent`, …
 pub const UA_CSS: &str = r#"
 :root {
-  --nimadir-bg: #ffffff; --nimadir-surface: #f1f3f4; --nimadir-border: #dadce0;
-  --nimadir-text: #202124; --nimadir-muted: #5f6368; --nimadir-accent: #1a73e8;
-  --nimadir-accent-text: #ffffff; --nimadir-accent-wash: #e8f0fe;
-  --nimadir-danger: #d93025; --nimadir-field: #ffffff;
-  color: var(--nimadir-text); font-size: 15px; line-height: 1.4;
+  --bek-bg: #ffffff; --bek-surface: #f1f3f4; --bek-border: #dadce0;
+  --bek-text: #202124; --bek-muted: #5f6368; --bek-accent: #1a73e8;
+  --bek-accent-text: #ffffff; --bek-accent-wash: #e8f0fe;
+  --bek-danger: #d93025; --bek-field: #ffffff;
+  color: var(--bek-text); font-size: 15px; line-height: 1.4;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --nimadir-bg: #202124; --nimadir-surface: #303134; --nimadir-border: #5f6368;
-    --nimadir-text: #e8eaed; --nimadir-muted: #9aa0a6; --nimadir-accent: #8ab4f8;
-    --nimadir-accent-text: #202124; --nimadir-accent-wash: #2a374f;
-    --nimadir-danger: #f28b82; --nimadir-field: #202124;
+    --bek-bg: #202124; --bek-surface: #303134; --bek-border: #5f6368;
+    --bek-text: #e8eaed; --bek-muted: #9aa0a6; --bek-accent: #8ab4f8;
+    --bek-accent-text: #202124; --bek-accent-wash: #2a374f;
+    --bek-danger: #f28b82; --bek-field: #202124;
   }
 }
 h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; line-height: 1.2; }
@@ -51,7 +51,7 @@ h3 { font-size: 1.25em; font-weight: 700; margin: 0.8em 0; }
 h4 { font-size: 1.1em; font-weight: 700; margin: 0.9em 0; }
 h5, h6 { font-size: 1em; font-weight: 700; margin: 1em 0; }
 p, blockquote, figure, pre, dl { margin: 0 0 0.8em; }
-blockquote { padding-left: 12px; border-left: 3px solid var(--nimadir-border); color: var(--nimadir-muted); }
+blockquote { padding-left: 12px; border-left: 3px solid var(--bek-border); color: var(--bek-muted); }
 ul, ol { margin: 0 0 0.8em; padding-left: 24px; }
 ol { list-style-type: decimal; }
 b, strong, th { font-weight: 700; }
@@ -62,37 +62,37 @@ small { font-size: 0.85em; }
 code, kbd, pre, samp { font-family: monospace; }
 pre { white-space: pre; }
 mark { background: #fde293; color: #202124; }
-a { color: var(--nimadir-accent); text-decoration: underline; cursor: pointer; }
-hr { border: none; border-top: 1px solid var(--nimadir-border); margin: 8px 0; }
+a { color: var(--bek-accent); text-decoration: underline; cursor: pointer; }
+hr { border: none; border-top: 1px solid var(--bek-border); margin: 8px 0; }
 button {
-  padding: 8px 16px; border-radius: 8px; border: 1px solid var(--nimadir-border);
-  background: var(--nimadir-surface); color: var(--nimadir-text);
+  padding: 8px 16px; border-radius: 8px; border: 1px solid var(--bek-border);
+  background: var(--bek-surface); color: var(--bek-text);
   font-weight: 600; cursor: pointer; text-align: center;
 }
-button:hover { background: var(--nimadir-accent-wash); }
-button:active { border-color: var(--nimadir-accent); }
+button:hover { background: var(--bek-accent-wash); }
+button:active { border-color: var(--bek-accent); }
 input, textarea {
-  padding: 8px 10px; border: 1px solid var(--nimadir-border); border-radius: 8px;
-  background: var(--nimadir-field); color: var(--nimadir-text); cursor: text;
+  padding: 8px 10px; border: 1px solid var(--bek-border); border-radius: 8px;
+  background: var(--bek-field); color: var(--bek-text); cursor: text;
 }
 /* As in browsers: a search field set to 100% fits, padding and all. */
 input[type=search] { box-sizing: border-box; }
-input:focus, textarea:focus, select:focus { border-color: var(--nimadir-accent); }
+input:focus, textarea:focus, select:focus { border-color: var(--bek-accent); }
 select {
-  padding: 8px 32px 8px 10px; border: 1px solid var(--nimadir-border); border-radius: 8px;
-  background: var(--nimadir-field); color: var(--nimadir-text); cursor: pointer;
+  padding: 8px 32px 8px 10px; border: 1px solid var(--bek-border); border-radius: 8px;
+  background: var(--bek-field); color: var(--bek-text); cursor: pointer;
 }
 input[type=checkbox], input[type=radio] {
   width: 18px; height: 18px; padding: 0; margin: 0 4px 0 0; cursor: pointer;
-  border: 2px solid var(--nimadir-muted); border-radius: 4px;
+  border: 2px solid var(--bek-muted); border-radius: 4px;
 }
 input[type=radio] { border-radius: 50%; }
 input[type=checkbox]:checked, input[type=radio]:checked {
-  background: var(--nimadir-accent); border-color: var(--nimadir-accent);
+  background: var(--bek-accent); border-color: var(--bek-accent);
 }
 input[type=range] { padding: 0; border: none; height: 20px; background: transparent; }
 textarea { min-height: 64px; }
-progress { width: 160px; height: 8px; border-radius: 4px; background: var(--nimadir-surface); color: var(--nimadir-accent); }
+progress { width: 160px; height: 8px; border-radius: 4px; background: var(--bek-surface); color: var(--bek-accent); }
 table { border-spacing: 0; }
 td, th { padding: 4px 8px; }
 /* `hidden` hides, whatever display a sheet gives the element: a browser lets

@@ -20,7 +20,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use anyhow::Result;
 use wasmtime::Engine;
 
-use nimadir_manifest::{Inspected, SignedBy};
+use bek_manifest::{Inspected, SignedBy};
 
 use crate::host::{MiniApp, Standing};
 use crate::registry::AppEntry;
@@ -68,7 +68,7 @@ pub enum View {
 
 /// The settings page's address. Not a URL a server answers: the shell
 /// recognises it before anything is fetched.
-pub const SETTINGS_PAGE: &str = "nimadir:settings";
+pub const SETTINGS_PAGE: &str = "bek:settings";
 
 /// A navigation that has been started and has not arrived yet.
 ///
@@ -819,7 +819,7 @@ impl Shell {
 /// malformed manifest or a signature that does not hold is refused, and so is
 /// one signed by somebody other than the publisher its registry entry names.
 fn vouch(src: &str, wasm: &[u8], publisher: Option<&str>) -> Result<Inspected> {
-    let info = nimadir_manifest::inspect(wasm)
+    let info = bek_manifest::inspect(wasm)
         .map_err(|e| anyhow::anyhow!("{src}: {e} — it was not run"))?;
     if let Some(want) = publisher {
         match &info.signed_by {

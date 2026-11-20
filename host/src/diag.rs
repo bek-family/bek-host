@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 static LOG: Mutex<Option<File>> = Mutex::new(None);
 
-/// Past this at start, the log is moved aside to `nimadir.log.1` and begun
+/// Past this at start, the log is moved aside to `bek-host.log.1` and begun
 /// again: 1 MiB.
 const MAX_LOG: u64 = 1 << 20;
 
@@ -17,10 +17,10 @@ const MAX_LOG: u64 = 1 << 20;
 /// Without a data directory there is no log, and nothing else changes.
 pub fn init() {
     if let Some(dir) = crate::paths::data_dir() {
-        let path = dir.join("nimadir.log");
+        let path = dir.join("bek-host.log");
         let _ = std::fs::create_dir_all(&dir);
         if std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG) {
-            let _ = std::fs::rename(&path, dir.join("nimadir.log.1"));
+            let _ = std::fs::rename(&path, dir.join("bek-host.log.1"));
         }
         if let Ok(file) = OpenOptions::new().create(true).append(true).open(&path) {
             *LOG.lock().unwrap_or_else(|e| e.into_inner()) = Some(file);
@@ -38,7 +38,7 @@ pub fn init() {
     }));
 
     line(&format!(
-        "nimadir {} starting (WIT {})",
+        "bek-host {} starting (WIT {})",
         env!("CARGO_PKG_VERSION"),
         crate::wit_package()
     ));

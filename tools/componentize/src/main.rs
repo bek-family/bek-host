@@ -3,7 +3,7 @@
 //! `wit-bindgen` embeds the world's type information into the guest's core
 //! module as custom sections. This tool reads those sections and encodes a
 //! Component-Model component around the module. Because our `mini-app` world
-//! imports only `nimadir:shell/host-api` (no WASI), no adapter module is needed.
+//! imports only `bek:host/host-api` (no WASI), no adapter module is needed.
 //!
 //! This is exactly what `wasm-tools component new` does — in ~15 lines, using
 //! the `wit-component` library — so the repo needs no external CLI on PATH.

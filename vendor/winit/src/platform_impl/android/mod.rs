@@ -475,7 +475,7 @@ impl<T: 'static> EventLoop<T> {
                     },
                 }
             },
-            // nimadir: GameActivity's soft keyboard edits a text of its own and
+            // bek-host: GameActivity's soft keyboard edits a text of its own and
             // sends the whole of it on each change; upstream 0.30 drops it, so
             // nothing typed on a phone's keyboard arrived but ASCII key events.
             // Hand on what changed since the last one: committed text deleted
@@ -488,7 +488,7 @@ impl<T: 'static> EventLoop<T> {
                     callback(event, self.window_target());
                 }
             },
-            // nimadir: the keyboard's action key (✓, Go, Search) is not a key
+            // bek-host: the keyboard's action key (✓, Go, Search) is not a key
             // event but an editor action, which upstream drops too. It ends
             // the field as Enter does on a desktop, so it is handed on as one.
             // The field is the application's to change now (a form clears
@@ -944,7 +944,7 @@ impl Window {
     pub fn set_ime_cursor_area(&self, _position: Position, _size: Size) {}
 
     pub fn set_ime_allowed(&self, allowed: bool) {
-        // nimadir: a field left, or another one taken (egui turns this off
+        // bek-host: a field left, or another one taken (egui turns this off
         // and on again): what the keyboard holds belongs to none of them.
         ime_forget(&self.app);
         if allowed {
@@ -1171,7 +1171,7 @@ impl VideoModeHandle {
     }
 }
 
-/// nimadir: the keyboard's text as last handed on.
+/// bek-host: the keyboard's text as last handed on.
 ///
 /// It is cleared only when a field is left or changes hands, never while
 /// typing: GameTextInput restarts the keyboard on every new text, which loses
@@ -1195,7 +1195,7 @@ static IME_SEEN: Mutex<ImeSeen> = Mutex::new(ImeSeen {
     stale: None,
 });
 
-/// nimadir: what the application is told of the keyboard's new text: its
+/// bek-host: what the application is told of the keyboard's new text: its
 /// committed text deleted (as Backspace) and added since the last, and the
 /// word it is composing.
 fn ime_changes(state: &TextInputState) -> Vec<event::WindowEvent> {
@@ -1231,7 +1231,7 @@ fn ime_changes(state: &TextInputState) -> Vec<event::WindowEvent> {
     events
 }
 
-/// nimadir: clear the keyboard's text, as a new field's.
+/// bek-host: clear the keyboard's text, as a new field's.
 fn ime_forget(app: &AndroidApp) {
     let mut seen = IME_SEEN.lock().unwrap();
     if seen.text.is_empty() {
@@ -1247,7 +1247,7 @@ fn ime_forget(app: &AndroidApp) {
     });
 }
 
-/// nimadir: a key pressed and released, for what the keyboard does without
+/// bek-host: a key pressed and released, for what the keyboard does without
 /// a key event.
 fn key_press(keycode: Keycode) -> [event::WindowEvent; 2] {
     [event::ElementState::Pressed, event::ElementState::Released].map(|state| {
@@ -1267,7 +1267,7 @@ fn key_press(keycode: Keycode) -> [event::WindowEvent; 2] {
     })
 }
 
-/// nimadir: what a keyboard's text state commits, and what it still
+/// bek-host: what a keyboard's text state commits, and what it still
 /// composes. Its spans count UTF-16 units, as Java does.
 fn ime_split(state: &TextInputState) -> (String, String) {
     let text = &state.text;

@@ -6,8 +6,7 @@
 name: Registry
 
 on:
-  push:
-    branches: [main]
+  # By hand only: the organization's Actions minutes are limited.
   workflow_dispatch:
 
 permissions:
@@ -39,16 +38,16 @@ jobs:
           python-version: '3.12'
       - run: pip install componentize-py
       - uses: Swatinem/rust-cache@v2
-      # With a NIMADIR_SIGNING_KEY secret (the contents of a `nimadir
+      # With a BEK_HOST_SIGNING_KEY secret (the contents of a `bek-host
       # keygen` file), every app with a manifest is signed, and the registry
       # pins its publisher. Without one they are published unsigned.
       - name: Signing key, if the repository has one
         env:
-          KEY: ${{ secrets.NIMADIR_SIGNING_KEY }}
+          KEY: ${{ secrets.BEK_HOST_SIGNING_KEY }}
         run: |
           if [ -n "$KEY" ]; then
             printf '%s\n' "$KEY" > "$RUNNER_TEMP/signing.key"
-            echo "NIMADIR_SIGNING_KEY=$RUNNER_TEMP/signing.key" >> "$GITHUB_ENV"
+            echo "BEK_HOST_SIGNING_KEY=$RUNNER_TEMP/signing.key" >> "$GITHUB_ENV"
           fi
       - run: ./build-mini-apps.sh
       - id: pages

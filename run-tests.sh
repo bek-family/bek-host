@@ -13,7 +13,7 @@ cd "$(dirname "$0")"
 
 VERBOSE=${1:-}
 PASS=0; FAIL=0; SKIP=0
-PORT=${NIMADIR_TEST_PORT:-8899}
+PORT=${BEK_HOST_TEST_PORT:-8899}
 SRV=""
 FIXTURES=""
 
@@ -83,15 +83,15 @@ skip() { printf '  '; dim "SKIP"; echo "  $1"; SKIP=$((SKIP + 1)); }
 cleanup() {
   [[ -n "$SRV" ]] && kill "$SRV" 2>/dev/null
   [[ -n "$FIXTURES" ]] && rm -rf "$FIXTURES"
-  [[ -n "${NIMADIR_HOME:-}" ]] && rm -rf "$NIMADIR_HOME"
+  [[ -n "${BEK_HOST_HOME:-}" ]] && rm -rf "$BEK_HOST_HOME"
   return 0
 }
 trap cleanup EXIT
 
 # The shell reads and writes its config, data and caches under here instead of
 # the real ones of whoever runs the suite — and starts every run empty.
-export NIMADIR_HOME
-NIMADIR_HOME=$(mktemp -d)
+export BEK_HOST_HOME
+BEK_HOST_HOME=$(mktemp -d)
 
 # A path the host itself can open. Under Git Bash on Windows `$PWD` and
 # `mktemp` give MSYS paths (`/c/...`, `/tmp/...`) that only bash understands;
@@ -99,13 +99,13 @@ NIMADIR_HOME=$(mktemp -d)
 native() {
   if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi
 }
-NIMADIR_HOME=$(native "$NIMADIR_HOME")
+BEK_HOST_HOME=$(native "$BEK_HOST_HOME")
 # Off: a shell with no registry would otherwise fetch the project's hosted one,
 # and the suite must not depend on the internet. The cases that need it point
 # it at the local server.
-export NIMADIR_HOSTED_REGISTRY=""
+export BEK_HOST_HOSTED_REGISTRY=""
 
-HOST=./target/debug/nimadir-shell
+HOST=./target/debug/bek-host
 
 echo "==> building"
 # Mini-apps first: the host carries the store inside it when the store exists
@@ -114,7 +114,7 @@ if [[ ! -f mini-apps/store/store.component.wasm || ! -f mini-apps/runaway/runawa
   echo "    mini-apps missing; running build-mini-apps.sh"
   ./build-mini-apps.sh >/dev/null || { red "mini-app build failed"; echo; exit 1; }
 fi
-cargo build -q -p host -p nimadir-cli || { red "host build failed"; echo; exit 1; }
+cargo build -q -p host -p bek-app || { red "host build failed"; echo; exit 1; }
 
 # The size of the component as just built, not a number typed in here: a
 # different rustc emits a different-sized component, and a hardcoded byte count
@@ -188,7 +188,7 @@ check "the app it asked for actually runs" "Hello from a *different* mini-app!" 
   $HOST store --type "1:5=hell" --click "2:24" --frames 4
 check "Enter opens the one app that matches" "Hello from a *different* mini-app!" \
   $HOST store --type "1:5=hell" --enter "2:5" --frames 4
-check "the start page links to the settings page" '#15 a.settings [href="nimadir:settings"]' \
+check "the start page links to the settings page" '#15 a.settings [href="bek:settings"]' \
   $HOST store --frames 1
 check "which opens as host UI" "[nav] now at Settings" \
   $HOST store --click "1:15" --frames 3
@@ -210,28 +210,28 @@ echo "==> outside a checkout"
 # An installed shell has no mini-apps/ and no apps.json beside it. It must
 # still open on a start page, and read its registry from where it lives.
 ELSEWHERE=$(mktemp -d)
-ABS_HOST="$PWD/target/debug/nimadir-shell"
+ABS_HOST="$PWD/target/debug/bek-host"
 check "started anywhere, the shell opens the store built into it" '#3 h1.wordmark' \
   bash -c "cd '$ELSEWHERE' && '$ABS_HOST' store --frames 1"
-mkdir -p "$NIMADIR_HOME/config"
+mkdir -p "$BEK_HOST_HOME/config"
 printf '[{"name":"hello","source":"%s","description":"from the config directory"}]\n' \
-  "$(native "$PWD/mini-apps/hello/hello.component.wasm")" > "$NIMADIR_HOME/config/apps.json"
+  "$(native "$PWD/mini-apps/hello/hello.component.wasm")" > "$BEK_HOST_HOME/config/apps.json"
 check "an installed shell reads the registry in its config directory" "from the config directory" \
   bash -c "cd '$ELSEWHERE' && '$ABS_HOST' --list"
 check "and the built-in store lists what that registry holds" '"1 apps"' \
   bash -c "cd '$ELSEWHERE' && '$ABS_HOST' store --frames 1"
-rm -f "$NIMADIR_HOME/config/apps.json"
+rm -f "$BEK_HOST_HOME/config/apps.json"
 # A fresh phone before the hosted registry arrives: only the store itself.
 check "with nothing listed, the store says so rather than blame the search" "No apps are listed yet" \
   bash -c "cd '$ELSEWHERE' && '$ABS_HOST' store --frames 1"
-check "NIMADIR_REGISTRY names the registry for every run" "mini-apps/counter/counter.component.wasm" \
-  bash -c "cd '$ELSEWHERE' && NIMADIR_REGISTRY='$(native "$PWD/apps.json")' '$ABS_HOST' --list"
+check "BEK_HOST_REGISTRY names the registry for every run" "mini-apps/counter/counter.component.wasm" \
+  bash -c "cd '$ELSEWHERE' && BEK_HOST_REGISTRY='$(native "$PWD/apps.json")' '$ABS_HOST' --list"
 rm -rf "$ELSEWHERE"
 
 echo
 echo "==> signed apps"
 # ADR-1: a component carries its manifest and its publisher's signature.
-PACK=./target/debug/nimadir
+PACK=./target/debug/bek-app
 SIGNED=$(mktemp -d)
 PUBLISHER=$($PACK keygen "$SIGNED/key" | awk '{print $2}')
 printf '{"name":"hello","version":"1.0.0"}\n' > "$SIGNED/manifest.json"
@@ -241,7 +241,7 @@ cp "$SIGNED/signed.wasm" "$SIGNED/tampered.wasm"
 printf 'XXXX' | dd of="$SIGNED/tampered.wasm" bs=1 seek=2000 conv=notrunc 2>/dev/null
 check "a signed app says who signed it" "hello 1.0.0, signed by $PUBLISHER" \
   $HOST "$(native "$SIGNED/signed.wasm")" --frames 1
-check "nimadir names the identity it claims" "identity  $PUBLISHER/hello" \
+check "bek-host names the identity it claims" "identity  $PUBLISHER/hello" \
   $PACK inspect "$SIGNED/signed.wasm"
 check_fails "a signed app changed after signing is refused" "changed after it was signed" \
   $HOST "$(native "$SIGNED/tampered.wasm")" --frames 1
@@ -311,9 +311,9 @@ WIT_PACKAGE=$(sed -n 's/^package \(.*\);/\1/p' wit/world.wit)
 check "--version names the host and the WIT it implements" "(WIT $WIT_PACKAGE)" \
   $HOST --version
 check "navigations are logged in the data directory" "bytes of wasm from mini-apps/runaway/runaway.component.wasm" \
-  bash -c "$HOST mini-apps/runaway/runaway.component.wasm --frames 1 >/dev/null && cat \"\$NIMADIR_HOME/data/nimadir.log\""
+  bash -c "$HOST mini-apps/runaway/runaway.component.wasm --frames 1 >/dev/null && cat \"\$BEK_HOST_HOME/data/bek-host.log\""
 check "a guest that is stopped is logged with the reason" "the app stopped: it did not finish a frame" \
-  bash -c "$HOST mini-apps/runaway/runaway.component.wasm --script 1:0 --frames 3 >/dev/null 2>&1; cat \"\$NIMADIR_HOME/data/nimadir.log\""
+  bash -c "$HOST mini-apps/runaway/runaway.component.wasm --script 1:0 --frames 3 >/dev/null 2>&1; cat \"\$BEK_HOST_HOME/data/bek-host.log\""
 
 echo
 echo "==> navigation history"
@@ -343,7 +343,7 @@ check "a new tab opens on the start page, and the strip says so" "[tabs] 1 count
 check "a parked app is frozen, not destroyed: back to it, it still counts" '"Count: 2"' \
   bash -c "$HOST counter --script 1:0,2:0 --new-tab 3 --tab 5:1 --frames 7 | sed -n '/\[tabs\] \*1/,\$p'"
 check "past the parked tabs' memory, the least recent is discarded and opens afresh" '"Count: 0"' \
-  bash -c "NIMADIR_PARKED_MEMORY=1 $HOST counter --script 1:0,2:0 --new-tab 3 --tab 5:1 --frames 7 | sed -n '/\[tabs\] \*1/,\$p'"
+  bash -c "BEK_HOST_PARKED_MEMORY=1 $HOST counter --script 1:0,2:0 --new-tab 3 --tab 5:1 --frames 7 | sed -n '/\[tabs\] \*1/,\$p'"
 check "closing a tab that is not shown keeps the one that is" "[tabs] 1 counter | *2 start" \
   $HOST store --click 1:17 --new-tab 3,4 --close-tab 5:2 --frames 6
 check "closing the shown tab shows its neighbour" "[tabs] *1 counter" \
@@ -490,7 +490,7 @@ echo
 echo "==> accessibility (S9-4)"
 # What a screen reader is told: a role and a name for each element, from its
 # tag, role, aria-*, alt and text — --a11y prints it, a line an element.
-check "a heading has its level" '[a11y] #3 heading 1 "nimadir"' \
+check "a heading has its level" '[a11y] #3 heading 1 "bek-host"' \
   $HOST store --frames 1 --a11y
 check "a field is named by its placeholder when nothing else names it" '[a11y] #5 searchbox "Search apps, or type an address" = ""' \
   $HOST store --frames 1 --a11y
@@ -621,21 +621,21 @@ check "a page of ten thousand nodes is styled and laid out" '"Item 1999" @' \
 
 echo
 echo "==> making an app"
-# What a developer outside this repository does: nimadir new, build, run.
+# What a developer outside this repository does: bek-app new, build, run.
 if rustup target list --installed 2>/dev/null | grep -q '^wasm32-wasip2$'; then
   MADE=$(mktemp -d)
-  TOOL="$PWD/target/debug/nimadir"
-  check "nimadir new makes a project" "made demo/" \
+  TOOL="$PWD/target/debug/bek-app"
+  check "bek-app new makes a project" "made demo/" \
     bash -c "cd '$MADE' && '$TOOL' new demo"
   check "with its own copy of this shell's WIT" "" \
     cmp "$MADE/demo/wit/world.wit" wit/world.wit
-  check "nimadir build makes its component, manifest inside" "manifest  demo 0.1.0" \
+  check "bek-app build makes its component, manifest inside" "manifest  demo 0.1.0" \
     bash -c "cd '$MADE/demo' && '$TOOL' build"
   check "which the shell runs" '"Tapped 0 times."' \
     $HOST "$(native "$MADE/demo/demo.component.wasm")" --frames 1
-  check "nimadir check says it will run" "runs on this shell" \
+  check "bek-app check says it will run" "runs on this shell" \
     "$TOOL" check "$MADE/demo/demo.component.wasm"
-  check_fails "and says why one will not" "needs a newer nimadir" \
+  check_fails "and says why one will not" "needs a newer bek-host" \
     "$TOOL" check mini-apps/future/future.component.wasm
   rm -rf "$MADE"
 else
@@ -689,7 +689,7 @@ if command -v python3 >/dev/null 2>&1; then
     python3 -I tools/sync-fixture-wit.py --check
 fi
 # Built against a newer WIT: one function this host does not have.
-check_fails "an app built for a newer host says it needs one" "needs a newer nimadir" \
+check_fails "an app built for a newer host says it needs one" "needs a newer bek-host" \
   $HOST mini-apps/future/future.component.wasm --frames 1
 check_fails "and names what it is missing" "from-the-future" \
   $HOST mini-apps/future/future.component.wasm --frames 1
@@ -782,15 +782,15 @@ JSON
       cat "$FIXTURES/registry/apps.json"
     HOSTED_AT=$(mktemp -d)
     check "a shell with no registry of its own uses the hosted one" "$B/registry/hello.component.wasm" \
-      bash -c "cd '$HOSTED_AT' && NIMADIR_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' --list"
+      bash -c "cd '$HOSTED_AT' && BEK_HOST_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' --list"
     check "its store lists the hosted apps" '"hello"' \
-      bash -c "cd '$HOSTED_AT' && NIMADIR_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' store --frames 1"
+      bash -c "cd '$HOSTED_AT' && BEK_HOST_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' store --frames 1"
     check "and a hosted app opens, pinned" "Hello from a *different* mini-app!" \
-      bash -c "cd '$HOSTED_AT' && NIMADIR_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' hello --frames 1"
+      bash -c "cd '$HOSTED_AT' && BEK_HOST_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' hello --frames 1"
     # With the server gone, the copy kept from the last fetch stands in.
     kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; SRV=""
     check "with the network gone, the saved copy of the registry is used" "(saved copy)" \
-      bash -c "cd '$HOSTED_AT' && NIMADIR_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' --list"
+      bash -c "cd '$HOSTED_AT' && BEK_HOST_HOSTED_REGISTRY='$B/registry/apps.json' '$ABS_HOST' --list"
     rm -rf "$HOSTED_AT"
 
     # Network for apps (ADR-3): declared in the manifest, allowed by the user.
@@ -806,7 +806,7 @@ JSON
     done
     # The suite's server is on this machine, which apps may not reach unless
     # this says they may.
-    export NIMADIR_ALLOW_LOCAL_NETWORK=1
+    export BEK_HOST_ALLOW_LOCAL_NETWORK=1
     NET=$(mktemp -d)
     $PACK keygen "$NET/key" >/dev/null
     printf '{"name":"fetcher","version":"1.0.0","permissions":[{"network":["%s"]}]}\n' "$B2" > "$NET/m.json"
@@ -829,8 +829,8 @@ JSON
     check "an app with no manifest reaches nothing" "declares no network access" \
       $HOST mini-apps/fetcher/fetcher.component.wasm "${FETCH[@]}"
     check "and without leave, no app reaches this machine or its network" "which apps may not reach" \
-      env -u NIMADIR_ALLOW_LOCAL_NETWORK $HOST "$(native "$NET/signed.wasm")" "${FETCH[@]}"
-    unset NIMADIR_ALLOW_LOCAL_NETWORK
+      env -u BEK_HOST_ALLOW_LOCAL_NETWORK $HOST "$(native "$NET/signed.wasm")" "${FETCH[@]}"
+    unset BEK_HOST_ALLOW_LOCAL_NETWORK
     rm -rf "$NET"
 
     # Asked only when asked for; here, against releases the suite serves,
@@ -840,14 +840,14 @@ JSON
     printf '{"tag_name":"v0.0.1","html_url":""}\n' > "$FIXTURES/older.json"
     printf '{"tag_name":"v%s-alpha.3","html_url":""}\n' "$CORE" > "$FIXTURES/alpha.json"
     printf '{"tag_name":"v%s-rc.1","html_url":"https://example.org/releases/rc.1"}\n' "$CORE" > "$FIXTURES/next.json"
-    check "a newer release is reported, with where to get it" "nimadir 9.9.9 is out: https://example.org/releases/9.9.9" \
-      bash -c "NIMADIR_UPDATE_URL='$B2/newer.json' $HOST --check-update"
+    check "a newer release is reported, with where to get it" "bek-host 9.9.9 is out: https://example.org/releases/9.9.9" \
+      bash -c "BEK_HOST_UPDATE_URL='$B2/newer.json' $HOST --check-update"
     check "an older one is not" "is the newest" \
-      bash -c "NIMADIR_UPDATE_URL='$B2/older.json' $HOST --check-update"
+      bash -c "BEK_HOST_UPDATE_URL='$B2/older.json' $HOST --check-update"
     check "an earlier pre-release is older than this one" "is the newest" \
-      bash -c "NIMADIR_UPDATE_URL='$B2/alpha.json' $HOST --check-update"
-    check "and a later one is newer" "nimadir $CORE-rc.1 is out" \
-      bash -c "NIMADIR_UPDATE_URL='$B2/next.json' $HOST --check-update"
+      bash -c "BEK_HOST_UPDATE_URL='$B2/alpha.json' $HOST --check-update"
+    check "and a later one is newer" "bek-host $CORE-rc.1 is out" \
+      bash -c "BEK_HOST_UPDATE_URL='$B2/next.json' $HOST --check-update"
   fi
 fi
 

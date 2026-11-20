@@ -4,10 +4,10 @@ version = "1.1.0-beta.1"
 edition = "2021"
 description = "Native app shell that runs sandboxed WASM component mini-apps, no web stack"
 
-# Installed as `nimadir-shell`: `host` is taken on Linux (the DNS tool in
+# Installed as `bek-host`: `host` is taken on Linux (the DNS tool in
 # /usr/bin), and the package keeps its name, so `cargo run -p host` still works.
 [[bin]]
-name = "nimadir-shell"
+name = "bek-host"
 path = "src/main.rs"
 
 [dependencies]
@@ -32,9 +32,9 @@ iana-time-zone = "0.1"
 # `image-load`: PNG and JPEG, decoded on the host. Pure Rust.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # What a component says about itself, and who signed it (ADR-1).
-nimadir-manifest = { path = "../crates/manifest" }
+bek-manifest = { path = "../crates/manifest" }
 # The webview (module 1). Only `wry` — NOT Tauri: Tauri brings its own
-# application framework, which would fight the host loop nimadir already owns.
+# application framework, which would fight the host loop bek-host already owns.
 wry = { version = "0.56", optional = true }
 # The element tree's layout (ADR-4): block, flex, grid, floats. Pure Rust,
 # so the headless default keeps building anywhere.
@@ -87,18 +87,18 @@ webview = ["gui", "dep:wry", "dep:gtk"]
 # exception — it is built without it (release.yml), since WebKitGTK finds
 # its helper processes by absolute paths that an AppImage cannot carry.
 [package.metadata.packager]
-product-name = "nimadir"
-identifier = "dev.nimadir.shell"
+product-name = "bek-host"
+identifier = "dev.bek.host"
 description = "A native shell for sandboxed WebAssembly mini-apps"
-long-description = "nimadir loads small apps compiled to WebAssembly components, runs each in a sandbox, and draws its interface natively, with no web stack in between. It opens on a store of apps from its registry; an app can keep its own data and reach the network only where its manifest says and the user allows."
-homepage = "https://github.com/Nodirbek-Abdulaxadov/nimadir"
+long-description = "bek-host loads small apps compiled to WebAssembly components, runs each in a sandbox, and draws its interface natively, with no web stack in between. It opens on a store of apps from its registry; an app can keep its own data and reach the network only where its manifest says and the user allows."
+homepage = "https://github.com/bek-family/bek-host"
 authors = ["Nodirbek Abdulaxadov"]
 publisher = "Nodirbek Abdulaxadov"
 license-file = "../LICENSE"
 category = "Utility"
 before-packaging-command = "cargo build --release -p host --features webview"
 out-dir = "../target/release"
-binaries = [{ path = "nimadir-shell", main = true }]
+binaries = [{ path = "bek-host", main = true }]
 icons = ["assets/icons/32x32.png", "assets/icons/128x128.png", "assets/icons/256x256.png", "assets/icons/512x512.png"]
 formats = ["deb", "appimage", "nsis", "dmg"]
 
