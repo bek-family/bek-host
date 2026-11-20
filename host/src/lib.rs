@@ -8,7 +8,9 @@ mod android;
 #[cfg(all(feature = "gui", target_os = "android"))]
 mod android_web;
 pub mod diag;
-pub mod dom;
+/// The element tree, its CSS and its layout: a crate of its own
+/// (`crates/dom`), which other renderers draw too.
+pub use bek_dom as dom;
 #[cfg(feature = "gui")]
 pub mod gui;
 #[cfg(feature = "gui")]

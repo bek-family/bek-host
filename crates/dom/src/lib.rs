@@ -3,8 +3,8 @@
 //! The guest creates elements and text, nests them and sets their attributes;
 //! the host keeps the tree between frames, so only the edits cross the
 //! boundary. Nothing here knows about a renderer: styling, layout and the
-//! display list are computed from this tree in the core, and `gui.rs` paints
-//! what they produce.
+//! display list are computed from this tree, and a renderer — the host's
+//! `gui.rs`, Bek OS's `page` — paints what they produce.
 //!
 //! The tree outlives every frame, so it is bounded as a whole rather than per
 //! frame: `MAX_NODES`, `MAX_BYTES`, `MAX_DEPTH`. Going past one is a `Limit`,

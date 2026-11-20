@@ -1,0 +1,11 @@
+[package]
+name = "bek-dom"
+version = "1.1.0-beta.1"
+edition = "2021"
+publish = false
+description = "bek-host's element tree: the tree an app builds, its CSS, its layout and its display list, with no renderer of its own"
+license = "MIT"
+
+[dependencies]
+# The element tree's layout (ADR-4): block, flex, grid, floats. Pure Rust.
+taffy = "0.15"

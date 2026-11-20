@@ -201,7 +201,7 @@ suite checks), and update the C# namespace, which carries the version
 
 - **Two interfaces since `1.1.0`**: `host-api` (immediate mode, `ui-*`, and
   the capabilities) and `dom` (ADR-4: a retained element tree the host keeps,
-  styles with CSS, lays out and draws). `host/src/dom/` holds the tree,
+  styles with CSS, lays out and draws). `crates/dom` (`bek-dom`) holds the tree,
   bounded as a whole document; `impl DomHost for HostState` is its WIT side.
   The road from here is `docs/ROADMAP.md`, *Road to 1.1* (D1–D6).
 - **`wit/world.wit` is the entire contract**, and the only place it is defined:

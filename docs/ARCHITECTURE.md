@@ -213,7 +213,7 @@ choice) another; a choice's value travels as the option's number in
 `FrameInput::edits`. `submitted` carries Enter / a phone keyboard's action
 key for text fields, read by `ui-submitted` for the field drawn last.
 
-### `host/src/dom/` — the element tree (ADR-4)
+### `crates/dom/` (`bek-dom`) — the element tree (ADR-4)
 - `struct Document` — the tree an app builds through `interface dom`, kept in
   `HostState::dom` for the life of the app: nodes in a `HashMap<NodeId, Node>`
   (numbers from 1, never reused — `ROOT` is the `body`), the app's

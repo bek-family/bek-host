@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["host", "tools/componentize", "tools/bek-app", "crates/manifest", "android"]
+members = ["host", "tools/componentize", "tools/bek-app", "crates/dom", "crates/manifest", "android"]
 # `android` is built for an Android target by android/build.sh; a plain
 # `cargo build` leaves it out.
-default-members = ["host", "tools/componentize", "tools/bek-app", "crates/manifest"]
+default-members = ["host", "tools/componentize", "tools/bek-app", "crates/dom", "crates/manifest"]
 # Mini-apps compile to `wasm32-unknown-unknown` and are turned into WASM
 # components; they import host functions that only exist at runtime, so they must
 # NOT be built for the native host target. They are standalone crates, excluded

@@ -517,6 +517,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bek-dom"
+version = "1.1.0-beta.1"
+dependencies = [
+ "taffy",
+]
+
+[[package]]
 name = "bek-host-android"
 version = "1.1.0-beta.1"
 dependencies = [
@@ -2534,6 +2541,7 @@ name = "host"
 version = "1.1.0-beta.1"
 dependencies = [
  "anyhow",
+ "bek-dom",
  "bek-manifest",
  "chrono",
  "dirs",
@@ -2545,7 +2553,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "taffy",
  "ureq",
  "wasmtime",
  "wasmtime-wasi",
