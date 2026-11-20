@@ -95,7 +95,7 @@ input[type=checkbox]:checked, input[type=radio]:checked {
 /* A switch (`<input type="checkbox" switch>`): its track the box, its knob
    drawn on it, at the right when it is on. */
 input[type=checkbox][switch] {
-  width: 48px; height: 28px; border: none; border-radius: 14px;
+  width: 48px; height: 28px; margin: 0; border: none; border-radius: 14px;
   background: var(--bek-switch-off);
 }
 input[type=checkbox][switch]:checked { background: var(--bek-accent); }

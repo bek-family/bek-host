@@ -87,3 +87,176 @@ button.tonal { background: var(--bek-accent-wash); color: var(--bek-accent); bor
 button.outlined { background: transparent; color: var(--bek-accent); border-color: var(--bek-border); }
 button.text { background: transparent; color: var(--bek-accent); border-color: transparent; }
 button.filled, button.tonal, button.outlined, button.text { border-radius: 20px; padding: 10px 22px; }
+
+/* A page's bar at its top: Back (an x-icon) and its title. */
+x-app-bar {
+  display: flex; flex-direction: row; align-items: center; gap: 4px;
+  min-height: 56px; margin: 0 -6px 4px;
+}
+x-app-bar x-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 22px; font-family: icons;
+}
+x-app-bar x-icon:active { background: var(--bek-hairline); }
+x-app-bar span { flex: 1; font-size: 20px; font-weight: 600; }
+
+/* A section's caption, small, over its card. */
+x-caption {
+  display: block; margin: 6px 16px 8px; font-size: 13px; font-weight: 500;
+  color: var(--bek-on-card-muted);
+}
+
+/* A thin line between things. */
+x-divider { display: block; height: 1px; background: var(--bek-hairline); }
+
+/* Chips: a choice among several, or a filter; .selected is on. */
+x-chips { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+x-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px;
+  padding: 0 14px; border-radius: 17px; border: 1px solid var(--bek-hairline);
+  background: var(--bek-card); color: var(--bek-on-card); font-size: 14px;
+  font-weight: 500; cursor: pointer;
+}
+x-chip.selected {
+  background: var(--bek-accent-wash); color: var(--bek-accent); border-color: transparent;
+}
+x-chip x-icon { font-size: 18px; }
+
+/* Tabs: one of a few pages; .selected is the one shown. */
+x-tabs {
+  display: flex; flex-direction: row; gap: 4px; padding: 4px; margin-bottom: 14px;
+  border-radius: 14px; background: var(--bek-hairline);
+}
+x-tab {
+  display: flex; flex: 1; align-items: center; justify-content: center;
+  height: 36px; border-radius: 10px; font-size: 15px; font-weight: 500;
+  color: var(--bek-on-card-muted); cursor: pointer;
+}
+x-tab.selected { background: var(--bek-card); color: var(--bek-on-card); }
+
+/* A field with its label over it. */
+x-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+x-field label { font-size: 13px; font-weight: 500; color: var(--bek-on-card-muted); }
+x-field input, x-field textarea {
+  box-sizing: border-box; width: 100%; min-height: 48px; padding: 12px 14px;
+  border: 1px solid var(--bek-hairline); border-radius: 12px;
+  background: var(--bek-card); color: var(--bek-on-card); font-size: 16px;
+}
+
+/* A search bar: a pill with its magnifier. */
+x-search {
+  display: flex; flex-direction: row; align-items: center; gap: 10px;
+  height: 44px; padding: 0 14px; margin-bottom: 14px; border-radius: 22px;
+  background: var(--bek-hairline); color: var(--bek-on-card-muted);
+}
+x-search x-icon { font-family: icons; font-size: 22px; }
+x-search input {
+  flex: 1; min-width: 0; padding: 0; border: none; background: transparent;
+  color: var(--bek-on-card); font-size: 16px;
+}
+
+/* A dialog over the page, the page dimmed under it; [hidden] while shut. */
+x-dialog {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: #00000066;
+}
+x-dialog > x-card {
+  width: 100%; max-width: 340px; margin: 0; padding: 24px;
+  border-radius: 28px; box-shadow: 0 8px 32px #0000004d;
+}
+x-dialog h2 { margin: 0 0 12px; font-size: 22px; font-weight: 600; }
+x-dialog p { margin: 0 0 20px; color: var(--bek-on-card-muted); }
+
+/* A dialog's buttons, at its right foot; a sheet's too. */
+x-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }
+
+/* A sheet from the bottom of the page, over it; [hidden] while shut. */
+x-sheet {
+  position: fixed; right: 0; bottom: 0; left: 0; z-index: 90;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 20px 28px;
+  border-radius: 28px 28px 0 0; background: var(--bek-card);
+  box-shadow: 0 -4px 24px #00000033;
+}
+x-handle {
+  display: block; width: 36px; height: 4px; margin: 0 auto 12px;
+  border-radius: 2px; background: var(--bek-on-card-muted);
+}
+/* The row under a sheet's handle is its first: no hairline over it. */
+x-handle + x-row { border-top: none; }
+
+/* A short message at the foot of the page, for a while. */
+x-snackbar {
+  position: fixed; right: 16px; bottom: 24px; left: 16px; z-index: 110;
+  display: flex; flex-direction: row; align-items: center; gap: 12px;
+  min-height: 48px; padding: 0 8px 0 16px; border-radius: 12px;
+  background: #313033; color: #f4eff4; font-size: 14px;
+  box-shadow: 0 4px 16px #0000004d;
+}
+x-snackbar span { flex: 1; }
+x-snackbar button.text { color: #d0bcff; }
+
+/* The page's main action, round, at its bottom right. */
+x-fab {
+  position: fixed; right: 20px; bottom: 24px; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; border-radius: 18px;
+  background: var(--bek-accent); color: var(--bek-accent-text);
+  box-shadow: 0 6px 16px #00000040; cursor: pointer;
+}
+x-fab x-icon { font-size: 26px; }
+
+/* The app's own pages at its foot: an icon and a name each; .selected the
+   one shown, its icon on a pill. */
+x-nav-bar {
+  position: fixed; right: 0; bottom: 0; left: 0; z-index: 70;
+  display: flex; flex-direction: row; height: 72px;
+  border-top: 1px solid var(--bek-hairline); background: var(--bek-card);
+}
+x-nav-item {
+  display: flex; flex: 1; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; font-size: 12px; font-weight: 500;
+  color: var(--bek-on-card-muted); cursor: pointer;
+}
+x-nav-item x-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 56px; height: 30px; border-radius: 15px; font-family: icons; font-size: 22px;
+}
+x-nav-item.selected { color: var(--bek-on-card); }
+x-nav-item.selected x-icon {
+  font-family: icons-filled; background: var(--bek-accent-wash); color: var(--bek-accent);
+}
+
+/* A count on something: red, small. */
+x-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 9px; background: var(--bek-red); color: #ffffff;
+  font-size: 11px; font-weight: 600;
+}
+
+/* A person or a thing, round: their initials or an icon on --tint. */
+x-avatar {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 40px; height: 40px; border-radius: 20px;
+  background: var(--tint, var(--bek-accent-wash)); color: #ffffff;
+  font-size: 16px; font-weight: 600;
+}
+
+/* Nothing to show yet: a large icon, what it is, and what to do. */
+x-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 48px 24px; text-align: center; color: var(--bek-on-card-muted);
+}
+x-empty x-icon { font-family: icons; font-size: 56px; margin-bottom: 8px; }
+x-empty b { font-size: 18px; font-weight: 600; color: var(--bek-on-card); }
+
+/* Layout for widgets: one under another, side by side, and room that
+   grows between. */
+x-vbox { display: flex; flex-direction: column; gap: 12px; }
+x-hbox { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
+x-spacer { flex: 1; }
+/* On a page, each stands apart from what follows it, as a section does;
+   in a column, its gap does that. */
+x-vbox, x-hbox, x-chips { margin-bottom: 14px; }
+x-vbox > x-field, x-vbox > x-vbox, x-vbox > x-hbox, x-vbox > x-chips { margin-bottom: 0; }
