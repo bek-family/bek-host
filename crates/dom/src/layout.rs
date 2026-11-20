@@ -33,6 +33,8 @@ pub struct Font {
     pub bold: bool,
     pub italic: bool,
     pub mono: bool,
+    /// The icon font it is set in, if one: its words are icons' names.
+    pub icons: super::style::IconFont,
     pub color: Color,
     /// `style::UNDERLINE` | `LINE_THROUGH` | `OVERLINE`.
     pub decoration: u8,
@@ -51,6 +53,7 @@ impl Font {
             bold: s.font_weight >= 600,
             italic: s.italic,
             mono: s.monospace,
+            icons: s.icons,
             color: s.color,
             decoration: s.text_decoration,
             letter_spacing: s.letter_spacing,

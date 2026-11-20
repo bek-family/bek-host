@@ -78,11 +78,13 @@ pub enum Item {
         font: Font,
         disabled: bool,
     },
-    /// A checkbox's tick or a radio's dot, inside its box.
+    /// A checkbox's tick or a radio's dot, inside its box; a switch's knob
+    /// (`switch`), at the right of its track when it is checked.
     Check {
         rect: Rect,
         checked: bool,
         radio: bool,
+        switch: bool,
         mark: Color,
     },
     Range {
@@ -414,6 +416,7 @@ fn control(
             rect: rect.inset(b.border),
             checked: e.checked,
             radio: e.is_radio(),
+            switch: e.attr("switch").is_some(),
             mark: contrast(if s.background.is_transparent() {
                 s.color
             } else {
@@ -520,6 +523,7 @@ fn fade_font(s: &Style, opacity: f32) -> Font {
         bold: s.font_weight >= 600,
         italic: s.italic,
         mono: s.monospace,
+        icons: s.icons,
         color: s.color.faded(opacity),
         decoration: s.text_decoration,
         letter_spacing: s.letter_spacing,

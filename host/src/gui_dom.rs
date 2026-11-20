@@ -401,9 +401,23 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
             }
             Item::Check {
                 rect,
+                switch: true,
+                checked,
+                ..
+            } => {
+                // The knob, white, at the right of its track when on.
+                let r = to_screen(&rect);
+                let radius = r.height() * 0.4;
+                let inset = r.height() / 2.0;
+                let x = if checked { r.right() - inset } else { r.left() + inset };
+                painter.circle_filled(Pos2::new(x, r.center().y), radius, Color32::WHITE);
+            }
+            Item::Check {
+                rect,
                 checked,
                 radio,
                 mark,
+                ..
             } => {
                 if checked {
                     let r = to_screen(&rect);

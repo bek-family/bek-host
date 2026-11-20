@@ -34,7 +34,7 @@ pub const UA_CSS: &str = r#"
   --bek-bg: #ffffff; --bek-surface: #f1f3f4; --bek-border: #dadce0;
   --bek-text: #202124; --bek-muted: #5f6368; --bek-accent: #1a73e8;
   --bek-accent-text: #ffffff; --bek-accent-wash: #e8f0fe;
-  --bek-danger: #d93025; --bek-field: #ffffff;
+  --bek-danger: #d93025; --bek-field: #ffffff; --bek-switch-off: #d9dadf;
   color: var(--bek-text); font-size: 15px; line-height: 1.4;
 }
 @media (prefers-color-scheme: dark) {
@@ -42,7 +42,7 @@ pub const UA_CSS: &str = r#"
     --bek-bg: #202124; --bek-surface: #303134; --bek-border: #5f6368;
     --bek-text: #e8eaed; --bek-muted: #9aa0a6; --bek-accent: #8ab4f8;
     --bek-accent-text: #202124; --bek-accent-wash: #2a374f;
-    --bek-danger: #f28b82; --bek-field: #202124;
+    --bek-danger: #f28b82; --bek-field: #202124; --bek-switch-off: #3a3a42;
   }
 }
 h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; line-height: 1.2; }
@@ -90,6 +90,13 @@ input[type=radio] { border-radius: 50%; }
 input[type=checkbox]:checked, input[type=radio]:checked {
   background: var(--bek-accent); border-color: var(--bek-accent);
 }
+/* A switch (`<input type="checkbox" switch>`): its track the box, its knob
+   drawn on it, at the right when it is on. */
+input[type=checkbox][switch] {
+  width: 48px; height: 28px; border: none; border-radius: 14px;
+  background: var(--bek-switch-off);
+}
+input[type=checkbox][switch]:checked { background: var(--bek-accent); }
 input[type=range] { padding: 0; border: none; height: 20px; background: transparent; }
 textarea { min-height: 64px; }
 progress { width: 160px; height: 8px; border-radius: 4px; background: var(--bek-surface); color: var(--bek-accent); }
@@ -152,6 +159,17 @@ keywords!(TextAlign {
 keywords!(WhiteSpace {
     Normal = "normal", NoWrap = "nowrap", Pre = "pre", PreWrap = "pre-wrap", PreLine = "pre-line",
 });
+/// The icon font a text is set in, when it is one: Material Symbols,
+/// outlined or filled, the text's words being the icons' names (`wifi`).
+/// `font-family: icons` or `icons-filled`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IconFont {
+    #[default]
+    None,
+    Outlined,
+    Filled,
+}
+
 keywords!(TextTransform {
     None = "none", Uppercase = "uppercase", Lowercase = "lowercase", Capitalize = "capitalize",
 });
@@ -328,6 +346,7 @@ pub struct Style {
     pub font_weight: u16,
     pub italic: bool,
     pub monospace: bool,
+    pub icons: IconFont,
     pub line_height: LineHeight,
     pub text_align: TextAlign,
     pub white_space: WhiteSpace,
@@ -400,6 +419,7 @@ impl Style {
             font_weight: 400,
             italic: false,
             monospace: false,
+            icons: IconFont::None,
             line_height: LineHeight::Normal,
             text_align: TextAlign::Start,
             white_space: WhiteSpace::Normal,
@@ -429,6 +449,7 @@ impl Style {
         self.font_weight = p.font_weight;
         self.italic = p.italic;
         self.monospace = p.monospace;
+        self.icons = p.icons;
         self.line_height = p.line_height;
         self.text_align = p.text_align;
         self.white_space = p.white_space;
@@ -1110,7 +1131,10 @@ fn apply(s: &mut Style, parent: &Style, name: &str, value: &[Token], cx: &Ctx) {
                 }
             }
         }
-        "font-family" => s.monospace = monospace(value),
+        "font-family" => {
+            s.monospace = monospace(value);
+            s.icons = icon_font(value);
+        }
         "font" => font(s, parent, &w, value, cx),
         "line-height" => set(&mut s.line_height, line_height(value, cx)),
         "text-align" => set(&mut s.text_align, kw.as_deref().and_then(TextAlign::parse)),
@@ -1601,6 +1625,18 @@ fn font_weight(t: &[Token], parent: u16) -> Option<u16> {
     }
 }
 
+/// The icon font a family list asks for first, if any: `icons` (or
+/// `Material Symbols Rounded`), or `icons-filled`.
+fn icon_font(t: &[Token]) -> IconFont {
+    let first = css::split_top(t, &Token::Comma).into_iter().next();
+    let name = first.map(|f| css::to_css(css::trim(&f)).trim_matches('"').to_ascii_lowercase());
+    match name.as_deref() {
+        Some("icons" | "material symbols rounded") => IconFont::Outlined,
+        Some("icons-filled" | "material symbols rounded filled") => IconFont::Filled,
+        _ => IconFont::None,
+    }
+}
+
 /// Whether a family list asks for a fixed-width font: `monospace`, or one
 /// of the names people reach for when they mean it.
 fn monospace(t: &[Token]) -> bool {
@@ -1677,6 +1713,7 @@ fn font(s: &mut Style, parent: &Style, w: &[&[Token]], value: &[Token], cx: &Ctx
         }
     }
     s.monospace = monospace(&value[after(value, w[at])..]);
+    s.icons = icon_font(&value[after(value, w[at])..]);
 }
 
 /// Where in `value` the word `part` — a slice of it, from `words` — ends.
@@ -1764,12 +1801,16 @@ fn copy_property(s: &mut Style, from: &Style, name: &str) {
         "font-size" => s.font_size = from.font_size,
         "font-weight" => s.font_weight = from.font_weight,
         "font-style" => s.italic = from.italic,
-        "font-family" => s.monospace = from.monospace,
+        "font-family" => {
+            s.monospace = from.monospace;
+            s.icons = from.icons;
+        }
         "font" => {
             s.font_size = from.font_size;
             s.font_weight = from.font_weight;
             s.italic = from.italic;
             s.monospace = from.monospace;
+            s.icons = from.icons;
             s.line_height = from.line_height;
         }
         "line-height" => s.line_height = from.line_height,
@@ -1984,6 +2025,17 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
         put(
             "font-style",
             if style.italic { "italic" } else { "normal" }.into(),
+        );
+    }
+    if style.icons != base.icons {
+        put(
+            "font-family",
+            match style.icons {
+                IconFont::Outlined => "icons",
+                IconFont::Filled => "icons-filled",
+                IconFont::None => "sans-serif",
+            }
+            .into(),
         );
     }
     if style.monospace != base.monospace {
