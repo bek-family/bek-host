@@ -26,10 +26,12 @@ const MAX_VALUE_TOKENS: usize = 4096;
 const MAX_VAR_DEPTH: usize = 16;
 
 /// The host's own stylesheet: what every element looks like before the app
-/// says otherwise, in the system's light or dark theme. The colours are the
+/// says otherwise, in the system's light or dark theme; and Bek UI, the
+/// system's components (`bek-ui.css`). The colours are the
 /// window's palette (`gui.rs`, `mod palette`), exposed as variables the app
 /// may use as well: `--bek-text`, `--bek-accent`, …
-pub const UA_CSS: &str = r#"
+pub const UA_CSS: &str = concat!(
+    r#"
 :root {
   --bek-bg: #ffffff; --bek-surface: #f1f3f4; --bek-border: #dadce0;
   --bek-text: #202124; --bek-muted: #5f6368; --bek-accent: #1a73e8;
@@ -106,7 +108,9 @@ td, th { padding: 4px 8px; }
    `.card { display: flex }` undo it, which is a trap, not a feature. */
 [hidden] { display: none !important; }
 :disabled { opacity: 0.5; cursor: default; }
-"#;
+"#,
+    include_str!("bek-ui.css")
+);
 
 /// Declares a keyword property's values: its enum, `parse` from a CSS word,
 /// and `css` back.

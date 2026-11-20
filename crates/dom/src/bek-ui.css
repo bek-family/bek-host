@@ -1,0 +1,89 @@
+/* Bek UI: the system's components, for apps in any language. Each is a tag
+   of its own (x-…) the host styles here, in the system's tokens, in light
+   and in dark; an app writes them in its markup and gives its own look
+   only what is its own. Their look is HyperOS's: grouped rows on cards over
+   a grey ground, an icon on a colored tile at a row's start. */
+
+:root {
+  --bek-ground: #f2f3f7; --bek-card: #ffffff; --bek-hairline: #e6e7eb;
+  --bek-on-card: #1d1b20; --bek-on-card-muted: #8a8a8e;
+  /* The tiles' colors, as HyperOS's settings have them. */
+  --bek-blue: #2f80ed; --bek-green: #2db55d; --bek-purple: #8e5cf7;
+  --bek-orange: #ff8a00; --bek-teal: #00a6a6; --bek-pink: #e8457c;
+  --bek-grass: #34a853; --bek-indigo: #4c6ef5; --bek-grey: #8e8e93;
+  --bek-red: #f04438;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bek-ground: #0e0e12; --bek-card: #1c1c22; --bek-hairline: #2c2c33;
+    --bek-on-card: #f2f2f5; --bek-on-card-muted: #8e8e96;
+  }
+}
+
+/* A page: the grey ground, the whole screen high. */
+x-page {
+  display: flex; flex-direction: column; min-height: 100vh;
+  padding: 8px 14px 24px; box-sizing: border-box;
+  background: var(--bek-ground); color: var(--bek-on-card);
+}
+
+/* A page's title, large, at its top. */
+x-title {
+  display: block; margin: 20px 4px 18px; font-size: 30px; font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Rows grouped on a card. */
+x-section {
+  display: flex; flex-direction: column; margin-bottom: 14px;
+  border-radius: 18px; background: var(--bek-card);
+}
+
+/* A row: what it is at its start (a tile), its words, and at its end a
+   value, a switch or a chevron; a hairline above all but a card's first. */
+x-row {
+  display: flex; flex-direction: row; align-items: center; gap: 14px;
+  min-height: 68px; padding: 0 16px; box-sizing: border-box;
+  border-top: 1px solid var(--bek-hairline);
+}
+x-row:first-child { border-top: none; }
+x-row.link { cursor: pointer; }
+
+/* An icon, by its name in Material Symbols. */
+x-icon {
+  display: inline-block; font-family: icons-filled; font-size: 24px;
+  line-height: 1; color: inherit;
+}
+x-icon.outlined { font-family: icons; }
+
+/* An icon on a colored tile, white: its color is --tint, a token or any. */
+x-tile {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px;
+  background: var(--tint, var(--bek-blue)); color: #ffffff;
+}
+x-tile x-icon { font-size: 21px; }
+
+/* A row's words: its name, and what it says under it. */
+x-text { display: flex; flex-direction: column; flex: 1; gap: 2px; min-width: 0; }
+x-text b { font-size: 16px; font-weight: 500; }
+x-text small { font-size: 13px; color: var(--bek-on-card-muted); }
+
+/* What a row says at its end, muted; and the chevron of one that opens
+   (<x-icon class="chevron">chevron_right</x-icon>). */
+x-value { font-size: 15px; color: var(--bek-on-card-muted); white-space: nowrap; }
+x-icon.chevron { font-family: icons; font-size: 22px; color: var(--bek-on-card-muted); }
+
+/* A card of the app's own content. */
+x-card {
+  display: block; margin-bottom: 14px; padding: 16px;
+  border-radius: 18px; background: var(--bek-card);
+}
+
+/* Buttons by their weight: filled, tonal, outlined, text. */
+button.filled { background: var(--bek-accent); color: var(--bek-accent-text); border-color: var(--bek-accent); }
+button.tonal { background: var(--bek-accent-wash); color: var(--bek-accent); border-color: transparent; }
+button.outlined { background: transparent; color: var(--bek-accent); border-color: var(--bek-border); }
+button.text { background: transparent; color: var(--bek-accent); border-color: transparent; }
+button.filled, button.tonal, button.outlined, button.text { border-radius: 20px; padding: 10px 22px; }
