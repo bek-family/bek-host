@@ -280,6 +280,7 @@ fn paint(
     out: &mut Vec<Item>,
 ) {
     let b = &layout.boxes[i];
+    let w = shifted(doc, &b.content, w);
     let rect = w.place(b.rect);
     match &b.content {
         Content::Line => {
@@ -349,6 +350,15 @@ fn paint(
                 out.push(Item::Unclip);
             }
         }
+    }
+}
+
+/// The walk moved sideways at the element a finger is moving
+/// (`Document::shift`).
+fn shifted(doc: &Document, content: &Content, w: Walk) -> Walk {
+    match (content, doc.shift) {
+        (Content::Element(id), Some((moving, by))) if *id == moving => Walk { dx: w.dx + by, ..w },
+        _ => w,
     }
 }
 

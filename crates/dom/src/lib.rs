@@ -226,6 +226,10 @@ pub struct Document {
     /// How far each scroll container has been scrolled, x and y. Clamped
     /// to what its content allows when drawn; drawing alone depends on it.
     pub scroll: NodeMap<(f32, f32)>,
+    /// The element a finger is moving sideways (a row being swiped), and
+    /// how far: drawn moved by that, with all in it; its box, and what a
+    /// tap finds, stay where they were.
+    pub shift: Option<(NodeId, f32)>,
 }
 
 struct LaidOut {
@@ -269,6 +273,7 @@ impl Document {
             laid_out: None,
             layout_dirty: true,
             scroll: NodeMap::default(),
+            shift: None,
         };
         let root = doc
             .create_element("body")
