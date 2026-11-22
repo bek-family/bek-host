@@ -51,6 +51,9 @@ pub enum Item {
         handle: u32,
         opacity: f32,
         fit: st::ObjectFit,
+        /// Its element's corners, as its `border-radius` rounds them: the
+        /// picture is clipped to them.
+        radius: [f32; 4],
     },
     /// A text field: the renderer's own editing widget goes here.
     Field {
@@ -491,6 +494,7 @@ fn control(
                     handle,
                     opacity,
                     fit: s.object_fit,
+                    radius: radii(s, rect),
                 });
             }
         }

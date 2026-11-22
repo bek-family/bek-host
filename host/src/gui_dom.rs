@@ -319,6 +319,7 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
                 handle,
                 opacity,
                 fit,
+                ..
             } => {
                 let Some(p) = images.get(&handle) else {
                     continue;
