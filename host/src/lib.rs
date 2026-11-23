@@ -75,8 +75,7 @@ pub fn time_zone() -> String {
 
 /// Minutes east of UTC in the user's time zone, now (`utc-offset`, 1.2).
 pub fn utc_offset() -> i32 {
-    use chrono::Offset;
-    chrono::Local::now().offset().fix().local_minus_utc() / 60
+    jiff::Zoned::now().offset().seconds() / 60
 }
 
 /// The user's language and region as BCP 47 — `uz_UZ.UTF-8` in `LANG` is

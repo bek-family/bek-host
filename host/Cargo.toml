@@ -12,22 +12,24 @@ path = "src/main.rs"
 
 [dependencies]
 # `component-model` enables `wasmtime::component` (bindgen!, Component, Linker).
-wasmtime = { version = "47", features = ["component-model"] }
+wasmtime = { version = "48.0.7", features = ["component-model"] }
 anyhow = "1"
 ureq = "2"
 # The registry catalogue. JSON is what a registry server would serve, so the
 # same parser reads a local file and a remote one.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-wasmtime-wasi = "47"
+wasmtime-wasi = "48.0.7"
 # Where config, data and caches live on each platform (`paths.rs`).
 dirs = "6"
 # Registry pins: a component's SHA-256 is checked before it is compiled.
 sha2 = "0.10"
 # `time-zone` and `utc-offset` (1.2): the zone's name and the offset now, from
-# the system's own tz data on every platform, Android included.
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
-# The zone's name, which chrono does not give; chrono's clock uses it already.
+# the system's own tz data on every platform, Android included (jiff reads
+# `persist.sys.timezone` and Android's tzdata; chrono, which did this before,
+# is unmaintained: RUSTSEC-2026-0543).
+jiff = "0.2"
+# The zone's name as the system gives it.
 iana-time-zone = "0.1"
 # `image-load`: PNG and JPEG, decoded on the host. Pure Rust.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
