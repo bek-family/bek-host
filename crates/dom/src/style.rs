@@ -1633,7 +1633,11 @@ fn font_weight(t: &[Token], parent: u16) -> Option<u16> {
 /// `Material Symbols Rounded`), or `icons-filled`.
 fn icon_font(t: &[Token]) -> IconFont {
     let first = css::split_top(t, &Token::Comma).into_iter().next();
-    let name = first.map(|f| css::to_css(css::trim(&f)).trim_matches('"').to_ascii_lowercase());
+    let name = first.map(|f| {
+        css::to_css(css::trim(&f))
+            .trim_matches('"')
+            .to_ascii_lowercase()
+    });
     match name.as_deref() {
         Some("icons" | "material symbols rounded") => IconFont::Outlined,
         Some("icons-filled" | "material symbols rounded filled") => IconFont::Filled,

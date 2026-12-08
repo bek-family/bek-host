@@ -10,7 +10,7 @@
 use super::layout::{Content, Font, Fonts, Layout, Paragraph, Rect};
 use super::style::{self as st, BorderStyle, Gradient, Shadow, Style};
 use super::values::{self, Color};
-use super::{Document, Kind, NodeId, NodeMap};
+use super::{Document, Kind, NodeId, NodeMap, ROOT};
 
 /// One thing to draw.
 #[derive(Clone, Debug, PartialEq)]
@@ -147,13 +147,15 @@ impl Walk {
     }
 }
 
-/// Whether an element's content is clipped to it, and whether it scrolls.
-fn clips(s: &Style) -> (bool, bool) {
-    let clip = s.overflow.iter().any(|o| *o != st::Overflow::Visible);
-    let scroll = s
-        .overflow
-        .iter()
-        .any(|o| matches!(o, st::Overflow::Scroll | st::Overflow::Auto));
+/// Whether an element's content is clipped to it, and whether it scrolls:
+/// the root does both when the page scrolls within its viewport.
+fn clips(doc: &Document, id: NodeId, s: &Style) -> (bool, bool) {
+    let root = id == ROOT && doc.scrolls_root();
+    let clip = root || s.overflow.iter().any(|o| *o != st::Overflow::Visible);
+    let scroll = root
+        || s.overflow
+            .iter()
+            .any(|o| matches!(o, st::Overflow::Scroll | st::Overflow::Auto));
     (clip, scroll)
 }
 
@@ -280,6 +282,7 @@ fn paint(
     out: &mut Vec<Item>,
 ) {
     let b = &layout.boxes[i];
+    let w = pinned(doc, styles, &b.content, w);
     let w = shifted(doc, &b.content, w);
     let rect = w.place(b.rect);
     match &b.content {
@@ -324,7 +327,7 @@ fn paint(
             if b.children.is_empty() {
                 return;
             }
-            let (clip, scroll) = clips(s);
+            let (clip, scroll) = clips(doc, *id, s);
             let mut inner = Walk {
                 opacity,
                 visible,
@@ -355,6 +358,20 @@ fn paint(
 
 /// The walk moved sideways at the element a finger is moving
 /// (`Document::shift`).
+/// A fixed element at its place in the viewport, whatever the page
+/// around it has scrolled, when the page scrolls within its viewport.
+fn pinned(doc: &Document, styles: &NodeMap<Style>, content: &Content, w: Walk) -> Walk {
+    let fixed = match content {
+        Content::Element(id) => styles.get(id).is_some_and(|s| s.position == st::Position::Fixed),
+        _ => false,
+    };
+    if fixed && doc.scrolls_root() {
+        Walk { dx: Walk::PAGE.dx, dy: Walk::PAGE.dy, ..w }
+    } else {
+        w
+    }
+}
+
 fn shifted(doc: &Document, content: &Content, w: Walk) -> Walk {
     match (content, doc.shift) {
         (Content::Element(id), Some((moving, by))) if *id == moving => Walk { dx: w.dx + by, ..w },
@@ -649,6 +666,7 @@ fn hit_box(
         return None;
     }
     let b = &layout.boxes[i];
+    let w = pinned(doc, styles, &b.content, w);
     let rect = w.place(b.rect);
     match &b.content {
         Content::Line => b
@@ -674,7 +692,7 @@ fn hit_box(
             if s.opacity * w.opacity <= 0.0 {
                 return None;
             }
-            let (clip, scroll) = clips(s);
+            let (clip, scroll) = clips(doc, *id, s);
             let mut inner = Walk {
                 visible: s.visibility == st::Visibility::Visible,
                 ..w
@@ -732,13 +750,14 @@ fn scrollers(
     out: &mut Vec<NodeId>,
 ) {
     let b = &layout.boxes[i];
+    let w = pinned(doc, styles, &b.content, w);
     if !w.place(b.rect).contains(x, y) {
         return;
     }
     let mut inner = w;
     if let Content::Element(id) = &b.content {
         if let Some(s) = styles.get(id) {
-            if clips(s).1 {
+            if clips(doc, *id, s).1 {
                 out.push(*id);
                 let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
                 let (mx, my) = max_scroll(layout, *id);
@@ -774,10 +793,11 @@ fn areas(
     out: &mut Vec<(NodeId, Rect)>,
 ) {
     let b = &layout.boxes[i];
+    let w = pinned(doc, styles, &b.content, w);
     let mut inner = w;
     if let Content::Element(id) = &b.content {
         if let Some(s) = styles.get(id) {
-            let (clip, scroll) = clips(s);
+            let (clip, scroll) = clips(doc, *id, s);
             if clip {
                 let area = w.place(b.padding_rect());
                 let shown = w.clip.map_or(area, |c| c.intersect(&area));

@@ -230,6 +230,11 @@ pub struct Document {
     /// how far: drawn moved by that, with all in it; its box, and what a
     /// tap finds, stay where they were.
     pub shift: Option<(NodeId, f32)>,
+    /// Whether the page scrolls within its viewport, as a browser's does:
+    /// its root as tall as the viewport, what its content holds beyond
+    /// that scrolled to. Off, the root is as tall as its content, for a
+    /// host that scrolls the whole page itself.
+    scroll_root: bool,
 }
 
 struct LaidOut {
@@ -274,6 +279,7 @@ impl Document {
             layout_dirty: true,
             scroll: NodeMap::default(),
             shift: None,
+            scroll_root: false,
         };
         let root = doc
             .create_element("body")
@@ -305,6 +311,20 @@ impl Document {
     }
 
     /// Something changed that layout must see.
+    /// The page made to scroll within its viewport, or not
+    /// ([`Document::scrolls_root`]); laid out again when it changes.
+    pub fn set_scroll_root(&mut self, on: bool) {
+        if self.scroll_root != on {
+            self.scroll_root = on;
+            self.reshaped();
+        }
+    }
+
+    /// Whether the page scrolls within its viewport.
+    pub fn scrolls_root(&self) -> bool {
+        self.scroll_root
+    }
+
     fn reshaped(&mut self) {
         self.generation += 1;
         self.structure += 1;

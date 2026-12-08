@@ -449,6 +449,20 @@ pub fn layout(
         return Layout::default();
     };
     let root = tree.element(doc, styles, images, ROOT, root_style, false);
+    if doc.scrolls_root() {
+        // The root as large as the viewport, scrolling what its content
+        // holds beyond it.
+        let style = &mut tree.boxes[root].style;
+        style.size = tf::Size {
+            width: tf::Dimension::length(width),
+            height: tf::Dimension::length(height),
+        };
+        style.overflow = tf::Point {
+            x: tf::Overflow::Scroll,
+            y: tf::Overflow::Scroll,
+        };
+        style.scrollbar_width = 0.0;
+    }
     tf::compute_root_layout(
         &mut tree,
         tf::NodeId::from(root),
