@@ -154,6 +154,8 @@ x-search input {
   flex: 1; min-width: 0; padding: 0; border: none; background: transparent;
   color: var(--bek-on-card); font-size: 16px;
 }
+/* The pill is the field: its input takes no ring of its own. */
+x-search input:focus { box-shadow: none; }
 
 /* A dialog over the page, the page dimmed under it; [hidden] while shut. */
 x-dialog {

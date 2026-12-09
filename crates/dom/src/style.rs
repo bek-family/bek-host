@@ -79,7 +79,11 @@ input, textarea {
 }
 /* As in browsers: a search field set to 100% fits, padding and all. */
 input[type=search] { box-sizing: border-box; }
-input:focus, textarea:focus, select:focus { border-color: var(--bek-accent); }
+/* A field in focus ringed in the accent, two pixels as Material's, its size
+   kept: the border and a pixel of shadow around it. */
+input:focus, textarea:focus, select:focus {
+  border-color: var(--bek-accent); box-shadow: 0 0 0 1px var(--bek-accent);
+}
 select {
   padding: 8px 32px 8px 10px; border: 1px solid var(--bek-border); border-radius: 8px;
   background: var(--bek-field); color: var(--bek-text); cursor: pointer;
