@@ -1299,6 +1299,15 @@ impl Document {
         }
     }
 
+    /// How far the scroll container `id` can be scrolled, by the last
+    /// layout.
+    pub fn max_scroll(&self, id: NodeId) -> (f32, f32) {
+        match (&self.styled, &self.laid_out) {
+            (Some(s), Some(l)) => paint::max_scroll(&l.layout, &s.styles, id),
+            _ => (0.0, 0.0),
+        }
+    }
+
     /// Scroll whatever is under `(x, y)` by `(dx, dy)` — the innermost
     /// container that can still move that way. Whether anything moved: if
     /// not, the scroll belongs to the page around.
