@@ -168,14 +168,20 @@ pub fn radii(s: &Style, r: &Rect) -> [f32; 4] {
         .map(|l| l.resolve(side).unwrap_or(0.0).max(0.0).min(side / 2.0))
 }
 
-/// How far a scroll container can scroll, from its layout.
-pub fn max_scroll(layout: &Layout, id: NodeId) -> (f32, f32) {
-    let Some(&i) = layout.by_node.get(&id) else {
+/// How far a scroll container can scroll, from its layout: only the ways
+/// its `overflow` says, so that a strip scrolled sideways does not slip up
+/// and down under a finger. The root scrolls both.
+pub fn max_scroll(layout: &Layout, styles: &NodeMap<Style>, id: NodeId) -> (f32, f32) {
+    let (Some(&i), Some(s)) = (layout.by_node.get(&id), styles.get(&id)) else {
         return (0.0, 0.0);
     };
     let b = &layout.boxes[i];
     let p = b.padding_rect();
-    ((b.extent.0 - p.w).max(0.0), (b.extent.1 - p.h).max(0.0))
+    let scrolls = |axis: usize| {
+        id == ROOT || matches!(s.overflow[axis], st::Overflow::Scroll | st::Overflow::Auto)
+    };
+    let far = |axis: usize, past: f32| if scrolls(axis) { past.max(0.0) } else { 0.0 };
+    (far(0, b.extent.0 - p.w), far(1, b.extent.1 - p.h))
 }
 
 impl Item {
@@ -342,7 +348,7 @@ fn paint(
             }
             if scroll {
                 let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                let (mx, my) = max_scroll(layout, *id);
+                let (mx, my) = max_scroll(layout, styles, *id);
                 inner.dx -= sx.clamp(0.0, mx);
                 inner.dy -= sy.clamp(0.0, my);
             }
@@ -362,11 +368,17 @@ fn paint(
 /// around it has scrolled, when the page scrolls within its viewport.
 fn pinned(doc: &Document, styles: &NodeMap<Style>, content: &Content, w: Walk) -> Walk {
     let fixed = match content {
-        Content::Element(id) => styles.get(id).is_some_and(|s| s.position == st::Position::Fixed),
+        Content::Element(id) => styles
+            .get(id)
+            .is_some_and(|s| s.position == st::Position::Fixed),
         _ => false,
     };
     if fixed && doc.scrolls_root() {
-        Walk { dx: Walk::PAGE.dx, dy: Walk::PAGE.dy, ..w }
+        Walk {
+            dx: Walk::PAGE.dx,
+            dy: Walk::PAGE.dy,
+            ..w
+        }
     } else {
         w
     }
@@ -703,7 +715,7 @@ fn hit_box(
             }
             if scroll {
                 let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                let (mx, my) = max_scroll(layout, *id);
+                let (mx, my) = max_scroll(layout, styles, *id);
                 inner.dx -= sx.clamp(0.0, mx);
                 inner.dy -= sy.clamp(0.0, my);
             }
@@ -760,7 +772,7 @@ fn scrollers(
             if clips(doc, *id, s).1 {
                 out.push(*id);
                 let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                let (mx, my) = max_scroll(layout, *id);
+                let (mx, my) = max_scroll(layout, styles, *id);
                 inner.dx -= sx.clamp(0.0, mx);
                 inner.dy -= sy.clamp(0.0, my);
             }
@@ -805,7 +817,7 @@ fn areas(
                 if scroll {
                     out.push((*id, shown));
                     let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                    let (mx, my) = max_scroll(layout, *id);
+                    let (mx, my) = max_scroll(layout, styles, *id);
                     inner.dx -= sx.clamp(0.0, mx);
                     inner.dy -= sy.clamp(0.0, my);
                 }

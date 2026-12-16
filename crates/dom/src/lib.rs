@@ -1307,7 +1307,7 @@ impl Document {
             return false;
         };
         for id in paint::scrollers_at(self, &s.styles, &l.layout, x, y) {
-            let (mx, my) = paint::max_scroll(&l.layout, id);
+            let (mx, my) = paint::max_scroll(&l.layout, &s.styles, id);
             let (sx, sy) = self.scroll.get(&id).copied().unwrap_or((0.0, 0.0));
             let (sx, sy) = (sx.clamp(0.0, mx), sy.clamp(0.0, my));
             let next = ((sx + dx).clamp(0.0, mx), (sy + dy).clamp(0.0, my));
