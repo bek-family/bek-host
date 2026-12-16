@@ -1052,9 +1052,18 @@ impl Tree<'_> {
                 (_, false) => {
                     let b = &tree.boxes[i];
                     let fonts = tree.fonts;
-                    tf::compute_leaf_layout(inputs, &b.style, calc_value, |known, available| {
-                        measure(b, fonts, known, available)
-                    })
+                    let mut output = tf::compute_leaf_layout(
+                        inputs,
+                        &b.style,
+                        calc_value,
+                        |known, available| measure(b, fonts, known, available),
+                    );
+                    if b.replaced != Replaced::None {
+                        // An image is drawn within its box, however large it
+                        // is itself: none of it is past the box to scroll to.
+                        output.scrollable_overflow_rect = own_box(output.size);
+                    }
+                    output
                 }
             };
             if inputs.run_mode == tf::RunMode::PerformLayout {
@@ -1078,6 +1087,17 @@ fn memo(b: &TBox, width: Option<f32>, measure: impl FnOnce() -> (f32, f32)) -> (
     }
     m.push((key, size));
     size
+}
+
+/// A box of `size`, from its own corner: what overflows of one with nothing
+/// past it.
+fn own_box(size: tf::Size<f32>) -> tf::Rect<f32> {
+    tf::Rect {
+        left: 0.0,
+        right: size.width,
+        top: 0.0,
+        bottom: size.height,
+    }
 }
 
 /// What a leaf measures as, given what taffy already knows.
