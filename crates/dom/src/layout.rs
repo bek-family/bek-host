@@ -85,6 +85,9 @@ pub struct Paragraph {
     pub runs: Vec<Run>,
     pub align: Align,
     pub wrap: bool,
+    /// A word longer than a line is broken onto the next, rather than past
+    /// the line's end (`overflow-wrap`).
+    pub breaks: bool,
     /// The tallest line height its runs ask for.
     pub line_height: f32,
     /// Cut with "…" where it overflows, rather than wrapped or clipped.
@@ -1357,6 +1360,7 @@ fn paragraph(pieces: Vec<Piece>, container: &Style, first: bool, last: bool) -> 
             _ => Align::Left,
         },
         wrap: !matches!(container.white_space, WhiteSpace::NoWrap | WhiteSpace::Pre),
+        breaks: container.overflow_wrap != st::OverflowWrap::Normal,
         line_height,
         ellipsis: container.text_overflow == st::TextOverflow::Ellipsis
             && container.overflow[0] != st::Overflow::Visible,

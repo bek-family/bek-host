@@ -167,6 +167,8 @@ keywords!(TextAlign {
 keywords!(WhiteSpace {
     Normal = "normal", NoWrap = "nowrap", Pre = "pre", PreWrap = "pre-wrap", PreLine = "pre-line",
 });
+// A word longer than its line: past the line's end, or broken onto the next.
+keywords!(OverflowWrap { Normal = "normal", BreakWord = "break-word", Anywhere = "anywhere" });
 /// The icon font a text is set in, when it is one: Material Symbols,
 /// outlined or filled, the text's words being the icons' names (`wifi`).
 /// `font-family: icons` or `icons-filled`.
@@ -358,6 +360,7 @@ pub struct Style {
     pub line_height: LineHeight,
     pub text_align: TextAlign,
     pub white_space: WhiteSpace,
+    pub overflow_wrap: OverflowWrap,
     pub text_transform: TextTransform,
     pub letter_spacing: f32,
     /// `UNDERLINE` | `LINE_THROUGH` | `OVERLINE`. Not inherited in CSS, but
@@ -431,6 +434,7 @@ impl Style {
             line_height: LineHeight::Normal,
             text_align: TextAlign::Start,
             white_space: WhiteSpace::Normal,
+            overflow_wrap: OverflowWrap::Normal,
             text_transform: TextTransform::None,
             letter_spacing: 0.0,
             text_decoration: 0,
@@ -461,6 +465,7 @@ impl Style {
         self.line_height = p.line_height;
         self.text_align = p.text_align;
         self.white_space = p.white_space;
+        self.overflow_wrap = p.overflow_wrap;
         self.text_transform = p.text_transform;
         self.letter_spacing = p.letter_spacing;
         self.text_decoration = p.text_decoration;
@@ -1156,6 +1161,10 @@ fn apply(s: &mut Style, parent: &Style, name: &str, value: &[Token], cx: &Ctx) {
             };
             set(&mut s.white_space, ws);
         }
+        "overflow-wrap" | "word-wrap" => set(
+            &mut s.overflow_wrap,
+            kw.as_deref().and_then(OverflowWrap::parse),
+        ),
         "text-wrap" | "text-wrap-mode" => match kw.as_deref() {
             Some("nowrap") => s.white_space = WhiteSpace::NoWrap,
             Some("wrap") if s.white_space == WhiteSpace::NoWrap => {
@@ -1828,6 +1837,7 @@ fn copy_property(s: &mut Style, from: &Style, name: &str) {
         "line-height" => s.line_height = from.line_height,
         "text-align" => s.text_align = from.text_align,
         "white-space" => s.white_space = from.white_space,
+        "overflow-wrap" | "word-wrap" => s.overflow_wrap = from.overflow_wrap,
         "text-transform" => s.text_transform = from.text_transform,
         "letter-spacing" => s.letter_spacing = from.letter_spacing,
         "text-decoration" | "text-decoration-line" => s.text_decoration = from.text_decoration,
@@ -2076,6 +2086,9 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
     }
     if style.white_space != base.white_space {
         put("white-space", style.white_space.css().into());
+    }
+    if style.overflow_wrap != base.overflow_wrap {
+        put("overflow-wrap", style.overflow_wrap.css().into());
     }
     if style.text_transform != base.text_transform {
         put("text-transform", style.text_transform.css().into());

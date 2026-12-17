@@ -367,6 +367,7 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
                     }],
                     align: Align::Left,
                     wrap: false,
+                    breaks: false,
                     line_height: font.line,
                     ellipsis: true,
                 };

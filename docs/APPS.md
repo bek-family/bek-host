@@ -170,8 +170,8 @@ element answers.
   `box-shadow` (one), `opacity`, `visibility`, `font-size`, `font-weight`
   (600 and up is bold), `font-style`, `font-family: monospace`,
   `line-height`, `text-align`, `text-decoration`, `text-transform`,
-  `letter-spacing`, `white-space`, `text-overflow: ellipsis`, `cursor`,
-  `list-style`, `object-fit`.
+  `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow: ellipsis`,
+  `cursor`, `list-style`, `object-fit`.
 - **`@media`** on `min-`/`max-width` and `-height`, `orientation`,
   `prefers-color-scheme` and `hover`.
 - What a sheet cannot say is skipped and logged (`css: skipped …`).

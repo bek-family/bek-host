@@ -170,7 +170,8 @@ pub fn radii(s: &Style, r: &Rect) -> [f32; 4] {
 
 /// How far a scroll container can scroll, from its layout: only the ways
 /// its `overflow` says, so that a strip scrolled sideways does not slip up
-/// and down under a finger. The root scrolls both.
+/// and down under a finger. The page itself goes up and down only, as a
+/// phone's does: what is wider than it does not take it aside.
 pub fn max_scroll(layout: &Layout, styles: &NodeMap<Style>, id: NodeId) -> (f32, f32) {
     let (Some(&i), Some(s)) = (layout.by_node.get(&id), styles.get(&id)) else {
         return (0.0, 0.0);
@@ -178,7 +179,8 @@ pub fn max_scroll(layout: &Layout, styles: &NodeMap<Style>, id: NodeId) -> (f32,
     let b = &layout.boxes[i];
     let p = b.padding_rect();
     let scrolls = |axis: usize| {
-        id == ROOT || matches!(s.overflow[axis], st::Overflow::Scroll | st::Overflow::Auto)
+        (id == ROOT && axis == 1)
+            || matches!(s.overflow[axis], st::Overflow::Scroll | st::Overflow::Auto)
     };
     let far = |axis: usize, past: f32| if scrolls(axis) { past.max(0.0) } else { 0.0 };
     (far(0, b.extent.0 - p.w), far(1, b.extent.1 - p.h))

@@ -21,6 +21,10 @@
   }
 }
 
+/* A word longer than its line (a link, a long number) goes on the next line,
+   rather than past the page's side. */
+body { overflow-wrap: break-word; }
+
 /* A page: the grey ground, the whole screen high. */
 x-page {
   display: flex; flex-direction: column; min-height: 100vh;
