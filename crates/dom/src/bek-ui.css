@@ -117,13 +117,13 @@ x-app-bar {
   display: flex; flex-direction: row; align-items: center; gap: 12px;
   min-height: 64px; margin: 4px 0 8px;
 }
-x-app-bar x-icon {
+x-app-bar > x-icon {
   display: flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; flex-shrink: 0; border-radius: 14px; font-family: icons;
   font-size: 22px; background: var(--bek-card); box-shadow: 0 2px 8px var(--bek-lift);
 }
-x-app-bar x-icon:active { background: var(--bek-hairline); }
-x-app-bar span { flex: 1; font-size: 22px; font-weight: 700; }
+x-app-bar > x-icon:active { background: var(--bek-hairline); }
+x-app-bar > span { flex: 1; font-size: 22px; font-weight: 700; }
 
 /* A section's heading, over its card. */
 x-caption {
