@@ -12,6 +12,8 @@
   --bek-recess: #f0f4f7;
   /* A card's shadow, faint. */
   --bek-lift: #101e310f;
+  /* What is on or chosen, bright: mint, the same in dark; and on it. */
+  --bek-active: #85ebd1; --bek-on-active: #063f39;
   /* The tiles' colors. */
   --bek-blue: #2f80ed; --bek-green: #2db55d; --bek-purple: #8e5cf7;
   --bek-orange: #ff8a00; --bek-teal: #00a6a6; --bek-pink: #e8457c;
