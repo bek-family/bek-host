@@ -292,8 +292,8 @@ key for text fields, read by `ui-submitted` for the field drawn last.
   position once per styling, so `:nth-child` is not quadratic.
 - `values.rs` — lengths (`px em rem vw vh vmin vmax pt pc in cm mm ch`,
   `calc()` with `+ - * /` and brackets, `min() max() clamp()` over pixels),
-  numbers, colours (hex, `rgb()`, `hsl()`, the named colours,
-  `currentcolor`). `Length` keeps only what layout must resolve: `auto`, a
+  numbers, colours (hex, `rgb()`, `hsl()`, `color-mix()` in sRGB, the
+  named colours, `currentcolor`). `Length` keeps only what layout must resolve: `auto`, a
   percentage, and `Calc { px, percent }`.
 - `style.rs` — `Style`, the computed style, and `compute`, the cascade:
   `UA_CSS` (the host's sheet, whose `--bek-*` variables are the window's

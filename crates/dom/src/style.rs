@@ -27,24 +27,25 @@ const MAX_VAR_DEPTH: usize = 16;
 
 /// The host's own stylesheet: what every element looks like before the app
 /// says otherwise, in the system's light or dark theme; and Bek UI, the
-/// system's components (`bek-ui.css`). The colours are the
-/// window's palette (`gui.rs`, `mod palette`), exposed as variables the app
-/// may use as well: `--bek-text`, `--bek-accent`, …
+/// system's components (`bek-ui.css`). The colours are bekOS's (its
+/// design's Chorvoq palette: a sea-green accent on a cool white, or on a
+/// deep blue in dark), exposed as variables the app may use as well:
+/// `--bek-text`, `--bek-accent`, …
 pub const UA_CSS: &str = concat!(
     r#"
 :root {
-  --bek-bg: #ffffff; --bek-surface: #f1f3f4; --bek-border: #dadce0;
-  --bek-text: #202124; --bek-muted: #5f6368; --bek-accent: #1a73e8;
-  --bek-accent-text: #ffffff; --bek-accent-wash: #e8f0fe;
-  --bek-danger: #d93025; --bek-field: #ffffff; --bek-switch-off: #d9dadf;
+  --bek-bg: #ffffff; --bek-surface: #f0f4f7; --bek-border: #dce4ea;
+  --bek-text: #101e31; --bek-muted: #516279; --bek-accent: #00665d;
+  --bek-accent-text: #ffffff; --bek-accent-wash: #e1f1ee;
+  --bek-danger: #b02843; --bek-field: #ffffff; --bek-switch-off: #cbd5de;
   color: var(--bek-text); font-size: 15px; line-height: 1.4;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bek-bg: #202124; --bek-surface: #303134; --bek-border: #5f6368;
-    --bek-text: #e8eaed; --bek-muted: #9aa0a6; --bek-accent: #8ab4f8;
-    --bek-accent-text: #202124; --bek-accent-wash: #2a374f;
-    --bek-danger: #f28b82; --bek-field: #202124; --bek-switch-off: #3a3a42;
+    --bek-bg: #0e1826; --bek-surface: #293c51; --bek-border: #384c63;
+    --bek-text: #f3f7ff; --bek-muted: #b3c4d9; --bek-accent: #83e8d0;
+    --bek-accent-text: #063f39; --bek-accent-wash: #173e41;
+    --bek-danger: #ffabb9; --bek-field: #1a293c; --bek-switch-off: #4a5f78;
   }
 }
 h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; line-height: 1.2; }
@@ -67,14 +68,14 @@ mark { background: #fde293; color: #202124; }
 a { color: var(--bek-accent); text-decoration: underline; cursor: pointer; }
 hr { border: none; border-top: 1px solid var(--bek-border); margin: 8px 0; }
 button {
-  padding: 8px 16px; border-radius: 8px; border: 1px solid var(--bek-border);
+  padding: 8px 16px; border-radius: 12px; border: 1px solid var(--bek-border);
   background: var(--bek-surface); color: var(--bek-text);
   font-weight: 600; cursor: pointer; text-align: center;
 }
 button:hover { background: var(--bek-accent-wash); }
 button:active { border-color: var(--bek-accent); }
 input, textarea {
-  padding: 8px 10px; border: 1px solid var(--bek-border); border-radius: 8px;
+  padding: 8px 10px; border: 1px solid var(--bek-border); border-radius: 12px;
   background: var(--bek-field); color: var(--bek-text); cursor: text;
 }
 /* As in browsers: a search field set to 100% fits, padding and all. */
@@ -85,7 +86,7 @@ input:focus, textarea:focus, select:focus {
   border-color: var(--bek-accent); box-shadow: 0 0 0 1px var(--bek-accent);
 }
 select {
-  padding: 8px 32px 8px 10px; border: 1px solid var(--bek-border); border-radius: 8px;
+  padding: 8px 32px 8px 10px; border: 1px solid var(--bek-border); border-radius: 12px;
   background: var(--bek-field); color: var(--bek-text); cursor: pointer;
 }
 input[type=checkbox], input[type=radio] {

@@ -431,7 +431,7 @@ PROBE=mini-apps/probe/probe.component.wasm
 css() { $HOST $PROBE --frames 2 --styles --type "1:2=$1" "${@:2}"; }
 check "the host's own sheet gives elements a look" '#3 h1 | font-size: 28px; font-weight: 700' \
   $HOST $TODO --styles --frames 1
-check "and follows the system's dark theme" 'background: #303134; font-weight: 600' \
+check "and follows the system's dark theme" 'background: #293c51; font-weight: 600' \
   $HOST $TODO --styles --dark --frames 1
 check "an id outweighs a class" '#7 p | margin: 0px 0px 12px; color: #ff0000' \
   css '#a p { color: red } .box p { color: blue }'
@@ -445,6 +445,10 @@ check "attribute selectors match" '#9 p.last [lang="uz-UZ"] | margin: 0px 0px 12
   css '[lang|=uz] { color: #0a0 }'
 check "var() with a fallback, calc(), em and rem resolve" '#23 span.note [style="letter-spacing: 1px"] | margin: 3px; padding: 12px; color: #008000; font-size: 12px' \
   css ':root { --x: 12px; --c: hsl(120, 100%, 25%) } .note { padding: var(--x); margin: var(--missing, 3px); color: var(--c); font-size: 0.8rem }'
+check "color-mix() mixes in sRGB, its alpha premultiplied and short of 100% faded" '#23 span.note [style="letter-spacing: 1px"] | background: #ff000080; color: #bfbfff' \
+  css ':root { --t: #0000ff } .note { color: color-mix(in srgb, var(--t) 25%, #ffffff); background: color-mix(in srgb, red, transparent) }'
+check "and its shares may stand before the colour, or both be given" '#5 p.first | margin: 0px 0px 12px; color: #929292b3' \
+  css '.first { color: color-mix(in srgb, 30% #000, white 40%) }'
 check "calc() keeps a percentage for layout" 'width: calc(100% + -32px); padding: 20px; font-size: 20px' \
   css '.box { width: calc(100% - 32px); font-size: 20px; padding: 1em }'
 check "@media follows the page's width" 'grid-template-columns: repeat(3, 1fr) 200px' \

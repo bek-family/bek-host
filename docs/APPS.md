@@ -160,7 +160,8 @@ element answers.
 - **The cascade** as on the web: specificity, `!important`, inline `style`,
   inheritance, `inherit`/`initial`/`unset`, custom properties and `var()`.
 - **Values**: `px em rem vw vh vmin vmax pt` and friends, `%`, `calc()`,
-  `min() max() clamp()`, hex, `rgb()`, `hsl()`, named colours.
+  `min() max() clamp()`, hex, `rgb()`, `hsl()`, `color-mix(in srgb, …)`,
+  named colours.
 - **Layout**: `display: block | flex | grid | inline | inline-block | none |
   contents`, flex and grid in full (`repeat()`, `minmax()`, `fr`, spans,
   `auto-fill`), `position: relative | absolute`, `float`, `gap`,

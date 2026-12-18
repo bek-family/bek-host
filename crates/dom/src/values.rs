@@ -444,8 +444,8 @@ fn add(a: Value, b: Value) -> Option<Value> {
     }
 }
 
-/// A colour: `#rgb`, `#rrggbbaa`, `rgb()`, `hsl()`, a name, `transparent`,
-/// or `currentcolor`, which is `current`.
+/// A colour: `#rgb`, `#rrggbbaa`, `rgb()`, `hsl()`, `color-mix()`, a name,
+/// `transparent`, or `currentcolor`, which is `current`.
 pub fn color(tokens: &[Token], current: Color) -> Option<Color> {
     match tokens {
         [Token::Hash(hex)] => hex_color(hex),
@@ -465,11 +465,84 @@ pub fn color(tokens: &[Token], current: Color) -> Option<Color> {
             match f.as_str() {
                 "rgb" | "rgba" => rgb_function(inner),
                 "hsl" | "hsla" => hsl_function(inner),
+                "color-mix" => color_mix(inner, current),
                 _ => None,
             }
         }
         _ => None,
     }
+}
+
+/// `color-mix(in srgb, A p%, B q%)`, as CSS Color 5 mixes: each colour's
+/// share its percentage, or what the other's leaves of 100%, or half; their
+/// alpha premultiplied; and faded by as much as the two add up to less than
+/// 100%. Only in sRGB, the space this host draws in.
+fn color_mix(inner: &[Token], current: Color) -> Option<Color> {
+    let parts = super::css::split_top(inner, &Token::Comma);
+    let [space, a, b] = parts.as_slice() else {
+        return None;
+    };
+    let space: Vec<String> = words_of(space)
+        .iter()
+        .map(|word| match word.as_slice() {
+            [Token::Ident(name)] => Some(name.to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    if space != ["in", "srgb"] {
+        return None;
+    }
+    let ((a, p), (b, q)) = (share(a, current)?, share(b, current)?);
+    let (p, q) = match (p, q) {
+        (None, None) => (0.5, 0.5),
+        (Some(p), None) => (p, 1.0 - p),
+        (None, Some(q)) => (1.0 - q, q),
+        (Some(p), Some(q)) => (p, q),
+    };
+    let sum = p + q;
+    if !(0.0..=1.0).contains(&p) || !(0.0..=1.0).contains(&q) || sum <= 0.0 {
+        return None;
+    }
+    let (p, q) = (p / sum, q / sum);
+    let alpha = |c: Color| f32::from(c.0[3]) / 255.0;
+    let mixed_alpha = alpha(a) * p + alpha(b) * q;
+    let channel = |i: usize| {
+        if mixed_alpha <= 0.0 {
+            return 0;
+        }
+        let premultiplied = f32::from(a.0[i]) * alpha(a) * p + f32::from(b.0[i]) * alpha(b) * q;
+        (premultiplied / mixed_alpha).round().clamp(0.0, 255.0) as u8
+    };
+    let faded = mixed_alpha * sum.min(1.0);
+    Some(Color([channel(0), channel(1), channel(2), (faded * 255.0).round() as u8]))
+}
+
+/// One of `color-mix()`'s colours and its share, if it says one: a
+/// percentage before the colour or after it.
+fn share(tokens: &[Token], current: Color) -> Option<(Color, Option<f32>)> {
+    let words = words_of(tokens);
+    let percent = |word: &Vec<Token>| match word.as_slice() {
+        [Token::Percentage(p)] => Some(p / 100.0),
+        _ => None,
+    };
+    match words.as_slice() {
+        [color_tokens] => Some((color(color_tokens, current)?, None)),
+        [first, second] => match (percent(first), percent(second)) {
+            (Some(p), None) => Some((color(second, current)?, Some(p))),
+            (None, Some(p)) => Some((color(first, current)?, Some(p))),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The words of a value, split at the spaces between them where no bracket
+/// is open.
+fn words_of(tokens: &[Token]) -> Vec<Vec<Token>> {
+    super::css::split_top(tokens, &Token::Space)
+        .into_iter()
+        .filter(|word| !word.is_empty())
+        .collect()
 }
 
 fn hex_color(hex: &str) -> Option<Color> {
