@@ -45,6 +45,22 @@ x-page {
   background: var(--bek-ground); color: var(--bek-on-card);
 }
 
+/* A page round a picture (what a camera sees): near black in both looks, so
+   that nothing beside the picture is brighter than it. Its cards are the
+   small ones buttons lie on; its hairlines lie over the picture, and its
+   recess is glass over it. */
+x-page.scene {
+  --bek-ground: #061117; --bek-card: #e8f4f0; --bek-on-card: #006357;
+  --bek-on-card-muted: #b3c4d9; --bek-hairline: #ffffff59; --bek-recess: #061117b3;
+  --bek-accent: #ffffff;
+  background: var(--bek-ground); color: #f3f7ff;
+}
+@media (prefers-color-scheme: dark) {
+  x-page.scene {
+    --bek-card: #1a2b36; --bek-on-card: #f3f7ff; --bek-accent: var(--bek-active);
+  }
+}
+
 /* A page's title, large, at its top. */
 x-title {
   display: block; margin: 20px 2px 20px; font-size: 28px; font-weight: 700;
