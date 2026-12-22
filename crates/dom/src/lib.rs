@@ -1242,6 +1242,13 @@ impl Document {
         &self.styled.as_ref().expect("just computed").styles
     }
 
+    /// The text measured otherwise from now (a phone's larger text size,
+    /// the same fonts): laid out again at the next `layout`, whatever else
+    /// stayed.
+    pub fn fonts_changed(&mut self) {
+        self.layout_dirty = true;
+    }
+
     /// The page laid out on `env`, its text measured by `fonts` and its
     /// images sized by `images` — computed again only when the tree, the
     /// page or the pointer has changed. What `bounds` answers from.

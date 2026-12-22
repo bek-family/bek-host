@@ -514,7 +514,12 @@ fn color_mix(inner: &[Token], current: Color) -> Option<Color> {
         (premultiplied / mixed_alpha).round().clamp(0.0, 255.0) as u8
     };
     let faded = mixed_alpha * sum.min(1.0);
-    Some(Color([channel(0), channel(1), channel(2), (faded * 255.0).round() as u8]))
+    Some(Color([
+        channel(0),
+        channel(1),
+        channel(2),
+        (faded * 255.0).round() as u8,
+    ]))
 }
 
 /// One of `color-mix()`'s colours and its share, if it says one: a

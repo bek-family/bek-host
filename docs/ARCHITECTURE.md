@@ -263,6 +263,8 @@ key for text fields, read by `ui-submitted` for the field drawn last.
   visibility, cursor aside) and keeps the layout if none differs —
   `layout_dirty` — so typing, `:hover` and a recolouring class cost a restyle
   alone; `paint` reads text colours from the current styles for that reason.
+  `fonts_changed` sets it too: the same fonts measuring otherwise (a phone's
+  larger text size) are nothing the tree or `Env` shows.
 - Every map keyed by node is a `NodeMap`: node numbers come from the host in
   order, so a multiply (`NodeHasher`) is hash enough.
 - `accessible` (`a11y.rs`, S9-4) — the last layout as a screen reader has
