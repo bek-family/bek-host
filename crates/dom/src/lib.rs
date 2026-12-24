@@ -246,7 +246,7 @@ struct LaidOut {
     layout: layout::Layout,
 }
 
-/// Every element's computed style, and the document, page and pointer it
+/// The computed styles of what can show, and the document, page and pointer it
 /// was computed for — any of which changing makes it stale.
 struct Styled {
     generation: u64,
@@ -876,7 +876,8 @@ impl Document {
         self.pending_open.is_some()
     }
 
-    /// An element's computed style, from the last styling.
+    /// An element's computed style, from the last styling; none for one
+    /// inside an element of `display: none`.
     pub fn computed(&self, id: NodeId) -> Option<&Style> {
         self.styled.as_ref()?.styles.get(&id)
     }
@@ -1238,8 +1239,9 @@ impl Document {
         }
     }
 
-    /// Every element's computed style for a page shown on `env` — computed
-    /// again only when the tree, the page or the pointer has changed.
+    /// The computed style of every element that can show on `env` — all but
+    /// those inside one of `display: none` — computed again only when the
+    /// tree, the page or the pointer has changed.
     pub fn styles(&mut self, env: &Env) -> &NodeMap<Style> {
         let state = self.state();
         let fresh = self
@@ -1247,7 +1249,7 @@ impl Document {
             .as_ref()
             .is_some_and(|s| s.generation == self.generation && s.env == *env && s.state == state);
         if !fresh {
-            let styles = style::compute(self, env, state);
+            let styles = style::compute(self, env, state, style::Reach::Shown);
             // The shape stayed — only a class, the pointer, a value moved:
             // lay out again only if some element now lays out differently.
             let repaint_only = self.styled.as_ref().is_some_and(|old| {
@@ -1429,9 +1431,12 @@ impl Document {
     /// `outline`, with each node's box from the last layout when `boxes` —
     /// ` @0,0 560x120` — and each element's computed style when `styles` —
     /// ` | display: flex; gap: 16px`.
-    pub fn outline_with(&mut self, env: &Env, styles: bool, boxes: bool) -> Vec<String> {
-        self.styles(env);
-        let computed = &self.styled.as_ref().expect("just styled").styles;
+    pub fn outline_with(&self, env: &Env, styles: bool, boxes: bool) -> Vec<String> {
+        let computed = if styles {
+            style::compute(self, env, self.state(), style::Reach::Whole)
+        } else {
+            NodeMap::default()
+        };
         let laid = self.laid_out.as_ref().map(|l| &l.layout);
         let initial = Style::initial();
         self.walk()

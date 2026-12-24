@@ -249,8 +249,8 @@ key for text fields, read by `ui-submitted` for the field drawn last.
 - `outline` — the tree as text, a node a line: what the headless runner
   prints after each frame and the suite reads. `outline_styled` adds what
   each element's rules set (`style::describe`).
-- `styles(env)` — every element's computed style, cached against the
-  document's `generation`, the page (`css::Env`: size, dark, hover) and the
+- `styles(env)` — the computed style of every element that can show (what is
+  inside one of `display: none` is not styled), cached against the document's `generation`, the page (`css::Env`: size, dark, hover) and the
   pointer (`select::State`: hovered, pressed, focused); `query_all` runs the
   cascade's matcher over a subtree.
 - **Two counters**, so a page is not laid out again for what only repaints:

@@ -597,8 +597,18 @@ pub fn ua_sheet() -> &'static Sheet {
     SHEET.get_or_init(|| css::parse(UA_CSS))
 }
 
-/// Every element in the tree, styled.
-pub fn compute(doc: &Document, env: &Env, state: State) -> NodeMap<Style> {
+/// How far into the tree a styling goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// What can be drawn: an element of `display: none` is styled, what is
+    /// in it is not — it has no box, whatever its own style would say.
+    Shown,
+    /// Every element, for whoever reads the tree rather than draws it.
+    Whole,
+}
+
+/// The elements in the tree as far as `reach`, styled.
+pub fn compute(doc: &Document, env: &Env, state: State, reach: Reach) -> NodeMap<Style> {
     let mut index = Index::default();
     index.add(ua_sheet(), ORIGIN_UA);
     for sheet in doc.parsed_sheets() {
@@ -607,11 +617,14 @@ pub fn compute(doc: &Document, env: &Env, state: State) -> NodeMap<Style> {
     let matcher = Matcher::new(doc, state);
     let root_initial = Style::initial();
 
-    let mut styles: NodeMap<Style> =
-        NodeMap::with_capacity_and_hasher(doc.len(), Default::default());
+    let mut styles: NodeMap<Style> = NodeMap::default();
     let mut rem = 16.0;
-    for (id, _) in doc.walk() {
-        let node = &doc.nodes[&id];
+    // Parents before their children, in document order.
+    let mut left = vec![ROOT];
+    while let Some(id) = left.pop() {
+        let Some(node) = doc.nodes.get(&id) else {
+            continue;
+        };
         let Some(e) = node.element() else {
             continue;
         };
@@ -684,6 +697,9 @@ pub fn compute(doc: &Document, env: &Env, state: State) -> NodeMap<Style> {
             }
         }
         finish(&mut style);
+        if reach == Reach::Whole || style.display != Display::None {
+            left.extend(node.children.iter().rev());
+        }
         styles.insert(id, style);
     }
     styles
