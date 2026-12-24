@@ -27,7 +27,7 @@ pub mod style;
 pub mod values;
 
 use css::{Env, Sheet};
-use select::{Matcher, Places, State};
+use select::{Matcher, State};
 use style::Style;
 
 pub type NodeId = u32;
@@ -191,6 +191,9 @@ fn pairs(p: &[(String, String)]) -> usize {
 /// The tree, its events, and what the user is doing to it.
 pub struct Document {
     nodes: NodeMap<Node>,
+    /// The elements that have each `id`, in the tree or out of it: an app
+    /// finds its elements by them, hundreds as it starts.
+    ids: HashMap<String, Vec<NodeId>>,
     next_id: NodeId,
     bytes: usize,
     events: VecDeque<Event>,
@@ -263,6 +266,7 @@ impl Document {
     pub fn new() -> Self {
         let mut doc = Document {
             nodes: NodeMap::default(),
+            ids: HashMap::new(),
             next_id: ROOT,
             bytes: 0,
             events: VecDeque::new(),
@@ -532,6 +536,9 @@ impl Document {
         while let Some(n) = stack.pop() {
             if let Some(node) = self.nodes.remove(&n) {
                 self.bytes = self.bytes.saturating_sub(node.cost());
+                if let Some(was) = node.element().and_then(|e| e.attr("id")) {
+                    self.forget_id(was, n);
+                }
                 stack.extend(node.children);
             }
         }
@@ -605,11 +612,22 @@ impl Document {
         Ok(Ok(()))
     }
 
+    /// The element `id`, known by the `was` of its `id` attribute, is no more.
+    fn forget_id(&mut self, was: &str, id: NodeId) {
+        if let Some(known) = self.ids.get_mut(was) {
+            known.retain(|&each| each != id);
+            if known.is_empty() {
+                self.ids.remove(was);
+            }
+        }
+    }
+
     pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) -> Result<(), Limit> {
         let name = name.trim().to_ascii_lowercase();
         if name.is_empty() {
             return Ok(());
         }
+        let was = (name == "id").then(|| self.get_attribute(id, "id"));
         let radio_group = self.edit(id, |k| {
             let e = element_of(k)?;
             match e.attrs.iter_mut().find(|(k, _)| *k == name) {
@@ -633,6 +651,14 @@ impl Document {
             }
             None
         })?;
+        if let Some(was) = was {
+            if let Some(was) = was {
+                self.forget_id(&was, id);
+            }
+            if self.nodes.get(&id).is_some_and(|n| n.element().is_some()) {
+                self.ids.entry(value.to_string()).or_default().push(id);
+            }
+        }
         self.mark(&name);
         if let Some(Some(group)) = radio_group {
             self.uncheck_radios(&group, id);
@@ -642,6 +668,7 @@ impl Document {
 
     pub fn remove_attribute(&mut self, id: NodeId, name: &str) -> Result<(), Limit> {
         let name = name.trim().to_ascii_lowercase();
+        let was = self.get_attribute(id, "id").filter(|_| name == "id");
         self.edit(id, |k| {
             if let Some(e) = element_of(k) {
                 e.attrs.retain(|(k, _)| *k != name);
@@ -657,6 +684,9 @@ impl Document {
                 }
             }
         })?;
+        if let Some(was) = was {
+            self.forget_id(&was, id);
+        }
         self.mark(&name);
         Ok(())
     }
@@ -1341,15 +1371,32 @@ impl Document {
         let Some(selectors) = css::selectors(css::trim(&css::tokenize(selector))) else {
             return Vec::new();
         };
-        let places = Places::of(self);
-        let matcher = Matcher::new(self, self.state(), &places);
+        let matcher = Matcher::new(self, self.state());
+        // What must have an `id` is one of those that do; only several of the
+        // same have an order to be put in.
+        if let [selector] = &selectors[..] {
+            if let Some(want) = selector.compounds.first().and_then(|c| c.id.as_ref()) {
+                let known = self.ids.get(want).map_or(&[][..], Vec::as_slice);
+                if known.len() < 2 {
+                    let under = |id| id != scope && self.is_ancestor_or_self(scope, id);
+                    let found = |&id: &NodeId| under(id) && matcher.matches(selector, id);
+                    return known.iter().copied().filter(found).collect();
+                }
+            }
+        }
         let mut out = Vec::new();
-        let mut stack: Vec<NodeId> = self.children(scope).into_iter().rev().collect();
+        let mut stack = Vec::new();
+        let go_into = |id: NodeId, stack: &mut Vec<NodeId>| {
+            if let Some(node) = self.nodes.get(&id) {
+                stack.extend(node.children.iter().rev());
+            }
+        };
+        go_into(scope, &mut stack);
         while let Some(id) = stack.pop() {
             if selectors.iter().any(|s| matcher.matches(s, id)) {
                 out.push(id);
             }
-            stack.extend(self.children(id).into_iter().rev());
+            go_into(id, &mut stack);
         }
         out
     }

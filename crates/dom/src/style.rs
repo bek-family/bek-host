@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use super::css::{self, Declaration, Env, Media, Selector, Sheet, Token};
-use super::select::{Matcher, Places, State};
+use super::select::{Matcher, State};
 use super::values::{self, words, Color, Ctx, Length};
 use super::{Document, Element, NodeMap, ROOT};
 
@@ -604,8 +604,7 @@ pub fn compute(doc: &Document, env: &Env, state: State) -> NodeMap<Style> {
     for sheet in doc.parsed_sheets() {
         index.add(sheet, ORIGIN_AUTHOR);
     }
-    let places = Places::of(doc);
-    let matcher = Matcher::new(doc, state, &places);
+    let matcher = Matcher::new(doc, state);
     let root_initial = Style::initial();
 
     let mut styles: NodeMap<Style> =

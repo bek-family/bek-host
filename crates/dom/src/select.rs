@@ -7,7 +7,7 @@
 //! `MAX_COMPOUNDS` parts (longer ones are refused when read), and one match
 //! may take `MAX_STEPS` steps before it is given up as no match.
 
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 
 use super::css::{AttrOp, Combinator, Compound, Pseudo, Selector};
 use super::{Document, Element, Kind, NodeId, NodeMap, ROOT};
@@ -27,12 +27,11 @@ pub struct State {
 }
 
 /// Each element's place among its parent's element children — worked out
-/// once per styling, so `:nth-child` over a long list is not quadratic.
-#[derive(Default)]
-pub struct Places(NodeMap<(usize, usize)>);
+/// once per matcher, so `:nth-child` over a long list is not quadratic.
+struct Places(NodeMap<(usize, usize)>);
 
 impl Places {
-    pub fn of(doc: &Document) -> Self {
+    fn of(doc: &Document) -> Self {
         let mut places = NodeMap::with_capacity_and_hasher(doc.nodes.len(), Default::default());
         let is_element = |c: &NodeId| doc.nodes.get(c).is_some_and(|n| n.element().is_some());
         for node in doc.nodes.values() {
@@ -53,16 +52,18 @@ impl Places {
 pub struct Matcher<'a> {
     pub doc: &'a Document,
     pub state: State,
-    pub places: &'a Places,
+    /// Worked out at the first selector that asks: it takes the whole tree,
+    /// and an `#id` looked up asks nothing of it.
+    places: OnceCell<Places>,
     steps: Cell<u32>,
 }
 
 impl<'a> Matcher<'a> {
-    pub fn new(doc: &'a Document, state: State, places: &'a Places) -> Self {
+    pub fn new(doc: &'a Document, state: State) -> Self {
         Matcher {
             doc,
             state,
-            places,
+            places: OnceCell::new(),
             steps: Cell::new(0),
         }
     }
@@ -118,6 +119,11 @@ impl<'a> Matcher<'a> {
                 false
             }
         }
+    }
+
+    /// Index among element siblings, and how many there are.
+    fn place(&self, id: NodeId) -> (usize, usize) {
+        self.places.get_or_init(|| Places::of(self.doc)).get(id)
     }
 
     fn element(&self, id: NodeId) -> Option<&'a Element> {
@@ -187,15 +193,15 @@ impl<'a> Matcher<'a> {
                     matches!(self.doc.nodes.get(c).map(|n| &n.kind), Some(Kind::Text(t)) if t.is_empty())
                 })
             }),
-            Pseudo::FirstChild => self.places.get(id).0 == 0,
+            Pseudo::FirstChild => self.place(id).0 == 0,
             Pseudo::LastChild => {
-                let (i, n) = self.places.get(id);
+                let (i, n) = self.place(id);
                 i + 1 == n
             }
-            Pseudo::OnlyChild => self.places.get(id).1 == 1,
-            Pseudo::NthChild(a, b) => nth_matches(*a, *b, self.places.get(id).0 as i32 + 1),
+            Pseudo::OnlyChild => self.place(id).1 == 1,
+            Pseudo::NthChild(a, b) => nth_matches(*a, *b, self.place(id).0 as i32 + 1),
             Pseudo::NthLastChild(a, b) => {
-                let (i, n) = self.places.get(id);
+                let (i, n) = self.place(id);
                 nth_matches(*a, *b, (n - i) as i32)
             }
             Pseudo::Not(inner) => !inner.iter().any(|c| self.compound(c, id)),
