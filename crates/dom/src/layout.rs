@@ -30,7 +30,8 @@ use super::{Document, Kind, NodeId, NodeMap, ROOT};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Font {
     pub size: f32,
-    pub bold: bool,
+    /// As CSS counts it: 400 regular, 700 bold.
+    pub weight: u16,
     pub italic: bool,
     pub mono: bool,
     /// The icon font it is set in, if one: its words are icons' names.
@@ -47,10 +48,15 @@ pub struct Font {
 }
 
 impl Font {
+    /// Whether it is bold rather than regular, for who draws only the two.
+    pub fn bold(&self) -> bool {
+        self.weight >= 600
+    }
+
     fn of(s: &Style) -> Font {
         Font {
             size: s.font_size,
-            bold: s.font_weight >= 600,
+            weight: s.font_weight,
             italic: s.italic,
             mono: s.monospace,
             icons: s.icons,
@@ -127,7 +133,7 @@ impl Approx {
         } else {
             0.5
         };
-        f.size * share * if f.bold { 1.05 } else { 1.0 } + f.letter_spacing
+        f.size * share * if f.bold() { 1.05 } else { 1.0 } + f.letter_spacing
     }
 
     /// The paragraph's text as words and spaces, each with its width; a

@@ -62,7 +62,7 @@ fn color32(c: Color) -> Color32 {
 fn text_format(f: &Font, line_height: f32) -> TextFormat {
     let family = if f.mono {
         FontFamily::Monospace
-    } else if f.bold {
+    } else if f.bold() {
         FontFamily::Name(NOTO_BOLD.into())
     } else {
         FontFamily::Name(NOTO.into())

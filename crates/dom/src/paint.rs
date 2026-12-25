@@ -565,7 +565,7 @@ fn contrast(c: Color) -> Color {
 fn fade_font(s: &Style, opacity: f32) -> Font {
     Font {
         size: s.font_size,
-        bold: s.font_weight >= 600,
+        weight: s.font_weight,
         italic: s.italic,
         mono: s.monospace,
         icons: s.icons,
