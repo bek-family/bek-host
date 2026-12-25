@@ -13,7 +13,7 @@
 //! node put inside itself — is ignored: a stale number is a bug in the guest,
 //! not worth stopping it for.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
@@ -27,9 +27,9 @@ pub mod select;
 pub mod style;
 pub mod values;
 
-use css::{Env, Sheet};
+use css::{Env, Selector, Sheet};
 use select::{Matcher, State};
-use style::Style;
+use style::{Display, Style};
 
 pub type NodeId = u32;
 
@@ -206,15 +206,23 @@ pub struct Document {
     /// Bumped by every change that could change how the page looks, so a
     /// renderer knows when what it computed is stale.
     generation: u64,
-    /// Bumped only by changes that can lay the page out differently whatever
-    /// the styles say: the tree's shape, its text, attributes that size a
-    /// box. A class, a `hidden`, a field's value bump `generation` alone, and
-    /// lay out again only if the styles they make do.
+    /// Bumped by those a selector may see: all but another text in place of
+    /// a text.
+    matching: u64,
+    /// Bumped by those of them that may style something shown otherwise.
+    styling: u64,
+    /// Bumped only by changes of something shown that can lay the page out
+    /// differently whatever the styles say: the tree's shape, its text,
+    /// attributes that size a box. A class, a `hidden`, a field's value lay
+    /// out again only if the styles they make do.
     structure: u64,
     /// The app's stylesheets, by number, in the order added — read when
     /// added, with what each cost against `MAX_BYTES`.
     sheets: Vec<(u32, usize, Arc<Sheet>)>,
     next_sheet: u32,
+    /// Their rules and the user agent's, filed by what they can match; made
+    /// at the first styling after a sheet is added or taken away.
+    rules: OnceCell<style::Index>,
     /// The element under the pointer, for `:hover`.
     pub hovered: Option<NodeId>,
     /// The element being pressed, for `:active`.
@@ -251,9 +259,26 @@ const MOST_ASKED: usize = 32;
 /// a frame scrolled changes nothing of the tree.
 #[derive(Default)]
 struct Asked {
-    generation: u64,
-    state: State,
-    found: HashMap<(NodeId, String), Vec<NodeId>>,
+    matching: u64,
+    found: HashMap<(NodeId, String), Found>,
+}
+
+/// What a selector found; and, when it asks for that, with the user doing
+/// what: most do not, and a finger put down makes nothing of theirs stale.
+struct Found {
+    state: Option<State>,
+    elements: Vec<NodeId>,
+}
+
+/// What a change may make stale of what is computed of a page.
+#[derive(Clone, Copy, PartialEq)]
+enum Stale {
+    /// The styles, and the layout if they lay out otherwise.
+    Style,
+    /// Both.
+    Shape,
+    /// The layout alone: a text is another.
+    Text,
 }
 
 struct LaidOut {
@@ -265,8 +290,7 @@ struct LaidOut {
 /// The computed styles of what can show, and the document, page and pointer it
 /// was computed for — any of which changing makes it stale.
 struct Styled {
-    generation: u64,
-    structure: u64,
+    styling: u64,
     env: Env,
     state: State,
     styles: NodeMap<Style>,
@@ -289,9 +313,12 @@ impl Document {
             focused: None,
             pending_open: None,
             generation: 0,
+            matching: 0,
+            styling: 0,
             structure: 0,
             sheets: Vec::new(),
             next_sheet: 1,
+            rules: OnceCell::new(),
             hovered: None,
             pressed: None,
             styled: None,
@@ -326,18 +353,58 @@ impl Document {
         self.generation
     }
 
-    /// Something changed that styling may see.
-    fn changed(&mut self) {
+    /// Something changed of the element `id`, or of its children: what of it
+    /// may be stale. Nothing is that is computed, when `id` is in what is not
+    /// shown: a page of many, all but one hidden, has the ones not looked at
+    /// kept up to date for nothing.
+    fn changed(&mut self, id: NodeId, stale: Stale) {
         self.generation += 1;
+        self.matching += u64::from(stale != Stale::Text);
+        if !self.is_out_of_sight(id) {
+            self.styling += u64::from(stale != Stale::Text);
+            self.structure += u64::from(stale != Stale::Style);
+        }
     }
 
-    /// Something changed that layout must see.
+    /// Whether the element `id` is out of the tree, or in something of
+    /// `display: none` as the page was styled last: nothing about it, or
+    /// about its children, is seen in what is shown. Shown since, it is
+    /// styled for the first time, and the page laid out for that.
+    fn is_out_of_sight(&self, id: NodeId) -> bool {
+        let Some(styled) = &self.styled else {
+            return false;
+        };
+        // What the pointer or the focus is in is told by that, shown itself
+        // or not (`:active`, `:focus-within`).
+        let State {
+            hovered,
+            pressed,
+            focused,
+        } = self.state();
+        let mut touched = [hovered, pressed, focused].into_iter().flatten();
+        if touched.any(|element| !styled.styles.contains_key(&element)) {
+            return false;
+        }
+        let mut at = id;
+        while !styled.styles.contains_key(&at) {
+            match self.nodes.get(&at).and_then(|n| n.parent) {
+                Some(parent) => at = parent,
+                None => return at != ROOT,
+            }
+        }
+        // A `select` shows what its options say, which have no box.
+        let options = |e: &Element| matches!(&*e.tag, "option" | "optgroup");
+        at != id
+            && styled.styles[&at].display == Display::None
+            && !self.nodes[&at].element().is_some_and(options)
+    }
+
     /// The page made to scroll within its viewport, or not
     /// ([`Document::scrolls_root`]); laid out again when it changes.
     pub fn set_scroll_root(&mut self, on: bool) {
         if self.scroll_root != on {
             self.scroll_root = on;
-            self.reshaped();
+            self.changed(ROOT, Stale::Shape);
         }
     }
 
@@ -346,14 +413,9 @@ impl Document {
         self.scroll_root
     }
 
-    fn reshaped(&mut self) {
-        self.generation += 1;
-        self.structure += 1;
-    }
-
-    /// Attribute `name` changed: styling sees every attribute, through
+    /// Attribute `name` of `id` changed: styling sees every attribute, through
     /// selectors; layout only those that size a box beyond what styles say.
-    fn mark(&mut self, name: &str) {
+    fn mark(&mut self, id: NodeId, name: &str) {
         let styles_only = matches!(
             name,
             "class"
@@ -378,11 +440,12 @@ impl Document {
                 | "selected"
         ) || name.starts_with("data-")
             || name.starts_with("aria-");
-        if styles_only {
-            self.changed();
+        let stale = if styles_only {
+            Stale::Style
         } else {
-            self.reshaped();
-        }
+            Stale::Shape
+        };
+        self.changed(id, stale);
     }
 
     /// Charge `add` bytes against the document, refunding `sub`, or say
@@ -494,7 +557,7 @@ impl Document {
         {
             self.focused = None;
         }
-        self.reshaped();
+        self.changed(parent, Stale::Shape);
     }
 
     /// Put `child` under `parent`, before `before` if that is one of
@@ -528,7 +591,7 @@ impl Document {
             .unwrap_or(siblings.len());
         siblings.insert(at, child);
         self.nodes.get_mut(&child).expect("checked above").parent = Some(parent);
-        self.reshaped();
+        self.changed(parent, Stale::Shape);
         Ok(())
     }
 
@@ -561,28 +624,50 @@ impl Document {
         }
         self.events
             .retain(|e| self.nodes.contains_key(&e.target) && self.nodes.contains_key(&e.current));
-        self.reshaped();
     }
 
-    /// A text node's text; an element's children replaced by this text.
+    /// Whether `id` is that text, or an element of nothing but it.
+    fn says(&self, id: NodeId, text: &str) -> bool {
+        let is = |node: &Node| matches!(&node.kind, Kind::Text(own) if own == text);
+        self.nodes
+            .get(&id)
+            .is_some_and(|node| match &node.children[..] {
+                [only] => self.nodes.get(only).is_some_and(is),
+                [] => is(node) || (text.is_empty() && node.element().is_some()),
+                _ => false,
+            })
+    }
+
+    /// A text node's text; an element's children replaced by this text. One
+    /// that says it already stays as it is.
     pub fn set_text(&mut self, id: NodeId, text: &str) -> Result<(), Limit> {
-        match self.nodes.get(&id).map(|n| &n.kind) {
-            Some(Kind::Text(_)) => {
-                self.edit(id, |k| *k = Kind::Text(text.to_string()))?;
-                self.reshaped();
+        if self.says(id, text) {
+            return Ok(());
+        }
+        // What changes: a text, or an element's only one, for another; else
+        // what is in an element.
+        let is_text =
+            |id: NodeId| matches!(self.nodes.get(&id).map(|n| &n.kind), Some(Kind::Text(_)));
+        let only = match self.children(id)[..] {
+            [only] if is_text(only) && !text.is_empty() => Some(only),
+            _ => is_text(id).then_some(id),
+        };
+        if let Some(only) = only {
+            let was = self.edit(only, |k| std::mem::replace(k, Kind::Text(text.to_string())))?;
+            if let Some(parent) = self.nodes[&only].parent {
+                let filled =
+                    matches!(was, Some(Kind::Text(was)) if was.is_empty() != text.is_empty());
+                let stale = if filled { Stale::Shape } else { Stale::Text };
+                self.changed(parent, stale);
             }
-            Some(Kind::Element(_)) => {
-                let children = self.nodes[&id].children.clone();
-                for c in children {
-                    self.release(c);
-                }
-                if !text.is_empty() {
-                    let t = self.create_text(text)?;
-                    self.append_child(id, t)?;
-                }
-                self.reshaped();
+        } else if self.nodes.contains_key(&id) {
+            for c in self.children(id) {
+                self.release(c);
             }
-            None => {}
+            if !text.is_empty() {
+                let t = self.create_text(text)?;
+                self.append_child(id, t)?;
+            }
         }
         Ok(())
     }
@@ -625,7 +710,7 @@ impl Document {
                 }
             }
         }
-        self.reshaped();
+        self.changed(id, Stale::Shape);
         Ok(Ok(()))
     }
 
@@ -641,7 +726,7 @@ impl Document {
 
     pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) -> Result<(), Limit> {
         let name = name.trim().to_ascii_lowercase();
-        if name.is_empty() {
+        if name.is_empty() || self.is_set(id, &name, value) {
             return Ok(());
         }
         let was = (name == "id").then(|| self.get_attribute(id, "id"));
@@ -676,15 +761,37 @@ impl Document {
                 self.ids.entry(value.to_string()).or_default().push(id);
             }
         }
-        self.mark(&name);
+        self.mark(id, &name);
         if let Some(Some(group)) = radio_group {
             self.uncheck_radios(&group, id);
         }
         Ok(())
     }
 
+    /// Whether attribute `name` says `value` already, and what the user may
+    /// have changed since it was set is as it says: setting it changes
+    /// nothing then, and a guest that writes all its page shows at every
+    /// update has the page styled and laid out only for what is new.
+    fn is_set(&self, id: NodeId, name: &str, value: &str) -> bool {
+        let e = self.nodes.get(&id).and_then(Node::element);
+        e.is_some_and(|e| {
+            e.attr(name) == Some(value)
+                && match name {
+                    "value" => e.value == value,
+                    "checked" => e.checked == truthy(value),
+                    _ => true,
+                }
+        })
+    }
+
     pub fn remove_attribute(&mut self, id: NodeId, name: &str) -> Result<(), Limit> {
         let name = name.trim().to_ascii_lowercase();
+        // One not there leaves nothing of it: but what the user typed or
+        // ticked, which goes with it.
+        let e = self.nodes.get(&id).and_then(Node::element);
+        if e.is_none_or(|e| e.attr(&name).is_none() && !matches!(&*name, "value" | "checked")) {
+            return Ok(());
+        }
         let was = self.get_attribute(id, "id").filter(|_| name == "id");
         self.edit(id, |k| {
             if let Some(e) = element_of(k) {
@@ -704,7 +811,7 @@ impl Document {
         if let Some(was) = was {
             self.forget_id(&was, id);
         }
-        self.mark(&name);
+        self.mark(id, &name);
         Ok(())
     }
 
@@ -761,7 +868,7 @@ impl Document {
                 }
             }
         })?;
-        self.changed();
+        self.changed(id, Stale::Style);
         Ok(())
     }
 
@@ -1116,7 +1223,7 @@ impl Document {
                 e.value = value.clone();
             }
         })?;
-        self.changed();
+        self.changed(id, Stale::Style);
         self.dispatch("input", id, &value, 0.0, 0.0);
         self.dispatch("change", id, &value, 0.0, 0.0);
         Ok(())
@@ -1134,7 +1241,7 @@ impl Document {
             moved
         })?;
         if moved == Some(true) {
-            self.changed();
+            self.changed(id, Stale::Style);
             self.dispatch("input", id, value, 0.0, 0.0);
         }
         if done {
@@ -1159,7 +1266,7 @@ impl Document {
                 self.uncheck_radios(&group, id);
             }
         }
-        self.changed();
+        self.changed(id, Stale::Style);
         let value = on.to_string();
         self.dispatch("input", id, &value, 0.0, 0.0);
         self.dispatch("change", id, &value, 0.0, 0.0);
@@ -1167,17 +1274,18 @@ impl Document {
 
     /// Every other radio named `group` is no longer the one picked.
     fn uncheck_radios(&mut self, group: &str, except: NodeId) {
-        for (&id, node) in self.nodes.iter_mut() {
-            if id == except {
-                continue;
-            }
+        let mut unchecked = Vec::new();
+        for (&id, node) in self.nodes.iter_mut().filter(|(&id, _)| id != except) {
             if let Some(e) = node.element_mut() {
-                if e.is_radio() && e.attr("name") == Some(group) {
+                if e.checked && e.is_radio() && e.attr("name") == Some(group) {
                     e.checked = false;
+                    unchecked.push(id);
                 }
             }
         }
-        self.changed();
+        for id in unchecked {
+            self.changed(id, Stale::Style);
+        }
     }
 
     /// The user changed a field's text to `text`.
@@ -1203,7 +1311,7 @@ impl Document {
             changed
         })?;
         if changed == Some(true) {
-            self.changed();
+            self.changed(id, Stale::Style);
             self.dispatch("input", id, text, 0.0, 0.0);
         }
         Ok(())
@@ -1231,7 +1339,8 @@ impl Document {
         let id = self.next_sheet;
         self.next_sheet = self.next_sheet.wrapping_add(1).max(1);
         self.sheets.push((id, text.len(), Arc::new(sheet)));
-        self.changed();
+        self.rules = OnceCell::new();
+        self.changed(ROOT, Stale::Style);
         Ok((id, warnings))
     }
 
@@ -1239,12 +1348,15 @@ impl Document {
         if let Some(at) = self.sheets.iter().position(|(s, _, _)| *s == id) {
             let (_, cost, _) = self.sheets.remove(at);
             self.bytes = self.bytes.saturating_sub(cost);
-            self.changed();
+            self.rules = OnceCell::new();
+            self.changed(ROOT, Stale::Style);
         }
     }
 
-    pub fn parsed_sheets(&self) -> impl Iterator<Item = &Sheet> {
-        self.sheets.iter().map(|(_, _, sheet)| sheet.as_ref())
+    /// Every rule the page is styled by.
+    fn rules(&self) -> &style::Index {
+        let sheets = self.sheets.iter().map(|(_, _, sheet)| sheet);
+        self.rules.get_or_init(|| style::Index::of(sheets))
     }
 
     /// What the user is doing to the page, as selectors see it.
@@ -1261,34 +1373,50 @@ impl Document {
     /// tree, the page or the pointer has changed.
     pub fn styles(&mut self, env: &Env) -> &NodeMap<Style> {
         let state = self.state();
-        let fresh = self
-            .styled
-            .as_ref()
-            .is_some_and(|s| s.generation == self.generation && s.env == *env && s.state == state);
-        if !fresh {
-            let styles = style::compute(self, env, state, style::Reach::Shown);
-            // The shape stayed — only a class, the pointer, a value moved:
-            // lay out again only if some element now lays out differently.
-            let repaint_only = self.styled.as_ref().is_some_and(|old| {
-                old.structure == self.structure
-                    && old.env == *env
-                    && old.styles.len() == styles.len()
-                    && styles
-                        .iter()
-                        .all(|(id, s)| old.styles.get(id).is_some_and(|o| o.same_layout(s)))
-            });
-            if !repaint_only {
-                self.layout_dirty = true;
+        let styled = match self.styled.take() {
+            Some(old) if old.styling == self.styling && old.env == *env => {
+                self.restyled(old, state)
             }
-            self.styled = Some(Styled {
-                generation: self.generation,
-                structure: self.structure,
-                env: *env,
-                state,
-                styles,
-            });
+            old => self.styled_whole(old.as_ref(), env, state),
+        };
+        &self.styled.insert(styled).styles
+    }
+
+    /// `old`, of the page as it is, with the user now doing `state` to it: a
+    /// press or the focus changes a few elements, however many there are.
+    fn restyled(&mut self, mut old: Styled, state: State) -> Styled {
+        if old.state == state {
+            return old;
         }
-        &self.styled.as_ref().expect("just computed").styles
+        let states = (old.state, state);
+        match style::restyle(self, &old.env, states, &mut old.styles) {
+            Some(repaint_only) => {
+                self.layout_dirty |= !repaint_only;
+                Styled { state, ..old }
+            }
+            None => self.styled_whole(None, &old.env, state),
+        }
+    }
+
+    /// The page styled, all of it, after it was styled as `old`.
+    fn styled_whole(&mut self, old: Option<&Styled>, env: &Env, state: State) -> Styled {
+        let styles = style::compute(self, env, state, style::Reach::Shown);
+        // Only a class or a value may have changed: lay out again for the
+        // styles only if some element now lays out differently.
+        let repaint_only = old.is_some_and(|old| {
+            old.env == *env
+                && old.styles.len() == styles.len()
+                && styles
+                    .iter()
+                    .all(|(id, s)| old.styles.get(id).is_some_and(|o| o.same_layout(s)))
+        });
+        self.layout_dirty |= !repaint_only;
+        Styled {
+            styling: self.styling,
+            env: *env,
+            state,
+            styles,
+        }
     }
 
     /// The text measured otherwise from now (a phone's larger text size,
@@ -1403,20 +1531,26 @@ impl Document {
                 }
             }
         }
-        let (generation, state) = (self.generation, self.state());
+        let state = selectors.iter().any(Selector::sees_user);
+        let state = state.then(|| self.state());
         let mut asked = self.asked.borrow_mut();
-        if (asked.generation, asked.state) != (generation, state) || asked.found.len() >= MOST_ASKED
-        {
+        if asked.matching != self.matching || asked.found.len() >= MOST_ASKED {
             *asked = Asked {
-                generation,
-                state,
+                matching: self.matching,
                 found: HashMap::new(),
             };
         }
-        let found = asked.found.entry((scope, selector.to_owned()));
-        found
-            .or_insert_with(|| self.search(scope, &selectors))
-            .clone()
+        let key = (scope, selector.to_owned());
+        if let Some(found) = asked.found.get(&key).filter(|found| found.state == state) {
+            return found.elements.clone();
+        }
+        let elements = self.search(scope, &selectors);
+        let found = Found {
+            state,
+            elements: elements.clone(),
+        };
+        asked.found.insert(key, found);
+        elements
     }
 
     /// The elements under `scope` that any of `selectors` matches, in

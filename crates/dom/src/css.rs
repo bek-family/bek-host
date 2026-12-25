@@ -473,6 +473,18 @@ pub enum Pseudo {
     Placeholder,
 }
 
+impl Pseudo {
+    /// Whether it asks what the user is doing to the page — the pointer, the
+    /// focus — which changes with nothing of the tree.
+    fn sees_user(&self) -> bool {
+        match self {
+            Pseudo::Hover | Pseudo::Active | Pseudo::Focus | Pseudo::FocusWithin => true,
+            Pseudo::Not(inner) => inner.iter().any(Compound::sees_user),
+            _ => false,
+        }
+    }
+}
+
 /// What one element must be: `button.primary:hover`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Compound {
@@ -481,6 +493,12 @@ pub struct Compound {
     pub classes: Vec<String>,
     pub attrs: Vec<AttrSel>,
     pub pseudos: Vec<Pseudo>,
+}
+
+impl Compound {
+    fn sees_user(&self) -> bool {
+        self.pseudos.iter().any(Pseudo::sees_user)
+    }
 }
 
 impl Compound {
@@ -518,6 +536,13 @@ pub struct Selector {
     /// Ids, then classes, attributes and pseudo-classes, then tags, packed
     /// so that a plain comparison orders them.
     pub specificity: u32,
+}
+
+impl Selector {
+    /// Whether what it matches depends on what the user is doing to the page.
+    pub fn sees_user(&self) -> bool {
+        self.compounds.iter().any(Compound::sees_user)
+    }
 }
 
 /// A selector list, `h1, .title > span`; `None` if any of it cannot be

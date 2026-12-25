@@ -250,20 +250,29 @@ key for text fields, read by `ui-submitted` for the field drawn last.
   prints after each frame and the suite reads. `outline_styled` adds what
   each element's rules set (`style::describe`).
 - `styles(env)` — the computed style of every element that can show (what is
-  inside one of `display: none` is not styled), cached against the
-  document's `generation`, the page (`css::Env`: size, dark, hover) and the
-  pointer (`select::State`: hovered, pressed, focused); `query_all` runs the
-  cascade's matcher over a subtree.
-- **Two counters**, so a page is not laid out again for what only repaints:
-  `generation` moves on every change styling can see; `structure` only on
-  what layout must see — the tree's shape, its text, attributes that size a
-  box (`mark` keeps the list of those that do not: `class`, `style`,
-  `hidden`, `checked`, `value`, …). Listeners and focus move neither. A
-  restyle with the same `structure` compares every element's old and new
-  style with `Style::same_layout` (colours, backgrounds, shadows, opacity,
-  visibility, cursor aside) and keeps the layout if none differs —
-  `layout_dirty` — so typing, `:hover` and a recolouring class cost a restyle
-  alone; `paint` reads text colours from the current styles for that reason.
+  inside one of `display: none` is not styled), kept until something that
+  styles it changes: the tree, the page (`css::Env`: size, dark, hover) or
+  the pointer (`select::State`: hovered, pressed, focused). For the pointer
+  alone, only the elements some rule matches in one state and not in the
+  other are styled again, with what is in them (`style::restyle`). The rules
+  are filed once for the sheets a page has (`style::Index`). `query_all` runs
+  the cascade's matcher over a subtree, and what it found is kept too.
+- **Four counters**, so a page is not laid out again for what only repaints:
+  `generation` moves on every change; `matching` on what a selector can see,
+  all but one text in place of another; `styling` and `structure` on what may
+  style, or lay out, something shown otherwise. Each change says which
+  (`Stale`), and of which element: one inside `display: none`, or out of the
+  tree, moves neither of the last two (`is_out_of_sight`). `structure` is
+  the tree's shape, its text, attributes that size a box (`mark` keeps the
+  list of those that do not: `class`, `style`, `hidden`, `checked`, `value`,
+  …). An attribute or a text set to what it is already moves nothing. A
+  restyle compares every element's old and new style with
+  `Style::same_layout` (colours, backgrounds, shadows, opacity, visibility,
+  cursor aside) and keeps the layout if none differs — `layout_dirty` — so
+  typing, `:hover` and a recolouring class cost a restyle alone; `paint`
+  reads text colours from the current styles for that reason.
+  `crates/dom/tests/kept.rs` holds a page changed by chance to one built
+  anew.
   `fonts_changed` sets it too: the same fonts measuring otherwise (a phone's
   larger text size) are nothing the tree or `Env` shows.
 - Every map keyed by node is a `NodeMap`: node numbers come from the host in

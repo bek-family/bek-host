@@ -7,7 +7,7 @@
 //! `MAX_COMPOUNDS` parts (longer ones are refused when read), and one match
 //! may take `MAX_STEPS` steps before it is given up as no match.
 
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, RefCell};
 
 use super::css::{AttrOp, Combinator, Compound, Pseudo, Selector};
 use super::{Document, Element, Kind, NodeId, NodeMap, ROOT};
@@ -26,35 +26,14 @@ pub struct State {
     pub focused: Option<NodeId>,
 }
 
-/// Each element's place among its parent's element children — worked out
-/// once per matcher, so `:nth-child` over a long list is not quadratic.
-struct Places(NodeMap<(usize, usize)>);
-
-impl Places {
-    fn of(doc: &Document) -> Self {
-        let mut places = NodeMap::with_capacity_and_hasher(doc.nodes.len(), Default::default());
-        let is_element = |c: &NodeId| doc.nodes.get(c).is_some_and(|n| n.element().is_some());
-        for node in doc.nodes.values() {
-            let count = node.children.iter().filter(|c| is_element(c)).count();
-            for (i, &c) in node.children.iter().filter(|c| is_element(c)).enumerate() {
-                places.insert(c, (i, count));
-            }
-        }
-        Places(places)
-    }
-
-    /// Index among element siblings, and how many there are.
-    fn get(&self, id: NodeId) -> (usize, usize) {
-        self.0.get(&id).copied().unwrap_or((0, 1))
-    }
-}
-
 pub struct Matcher<'a> {
     pub doc: &'a Document,
     pub state: State,
-    /// Worked out at the first selector that asks: it takes the whole tree,
-    /// and an `#id` looked up asks nothing of it.
-    places: OnceCell<Places>,
+    /// Each element's place among its parent's element children, and how
+    /// many those are: worked out for all of a parent's at the first of them
+    /// asked for, so `:nth-child` over a long list is not quadratic, and a
+    /// tree few of whose elements are asked for is not gone through.
+    places: RefCell<NodeMap<(usize, usize)>>,
     steps: Cell<u32>,
 }
 
@@ -63,7 +42,7 @@ impl<'a> Matcher<'a> {
         Matcher {
             doc,
             state,
-            places: OnceCell::new(),
+            places: RefCell::default(),
             steps: Cell::new(0),
         }
     }
@@ -123,7 +102,19 @@ impl<'a> Matcher<'a> {
 
     /// Index among element siblings, and how many there are.
     fn place(&self, id: NodeId) -> (usize, usize) {
-        self.places.get_or_init(|| Places::of(self.doc)).get(id)
+        if let Some(&place) = self.places.borrow().get(&id) {
+            return place;
+        }
+        let Some(parent) = self.parent_element(id) else {
+            return (0, 1);
+        };
+        let children = self.doc.nodes[&parent].children.iter().copied();
+        let elements: Vec<NodeId> = children.filter(|&c| self.element(c).is_some()).collect();
+        let count = elements.len();
+        let places = elements.iter().enumerate().map(|(i, &c)| (c, (i, count)));
+        let mut known = self.places.borrow_mut();
+        known.extend(places);
+        known.get(&id).copied().unwrap_or((0, 1))
     }
 
     fn element(&self, id: NodeId) -> Option<&'a Element> {

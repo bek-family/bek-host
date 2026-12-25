@@ -13,10 +13,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use super::css::{self, Declaration, Env, Media, Selector, Sheet, Token};
+use super::css::{self, Compound, Declaration, Env, Rule, Selector, Sheet, Token};
 use super::select::{Matcher, State};
 use super::values::{self, words, Color, Ctx, Length};
-use super::{Document, Element, NodeMap, ROOT};
+use super::{Document, Element, Node, NodeId, NodeMap, ROOT};
 
 /// The most tokens one value may grow to as `var()`s are put in — a custom
 /// property can name another twice, which names another twice, and so on.
@@ -522,13 +522,23 @@ pub fn default_display(tag: &str) -> Display {
     }
 }
 
-/// One rule's selector, ready to match, with what it declares.
+/// One selector of a rule: where it is, and where it stands in the cascade.
 struct Entry {
-    selector: Selector,
-    declarations: Arc<Vec<Declaration>>,
-    media: Arc<Vec<Media>>,
+    sheet: Arc<Sheet>,
+    rule: usize,
+    selector: usize,
     origin: u8,
     order: u32,
+}
+
+impl Entry {
+    fn rule(&self) -> &Rule {
+        &self.sheet.rules[self.rule]
+    }
+
+    fn selector(&self) -> &Selector {
+        &self.rule().selectors[self.selector]
+    }
 }
 
 /// Where a declaration stands in the cascade: important, origin,
@@ -539,11 +549,20 @@ const ORIGIN_UA: u8 = 0;
 const ORIGIN_AUTHOR: u8 = 1;
 const ORIGIN_INLINE: u8 = 2;
 
-/// Every rule, filed under the id, class or tag its selector must match on
-/// the element itself, so an element only tries the rules that could apply.
+/// Every rule, filed by what it can match, so an element only tries those
+/// that could apply. Made once for the sheets a page has.
 #[derive(Default)]
-struct Index {
+pub(crate) struct Index {
     entries: Vec<Entry>,
+    all: Filed,
+    /// Those that ask what the user is doing to the page.
+    seeing_user: Filed,
+}
+
+/// Rules, by their number, under the id, class or tag their selector must
+/// match on the element itself.
+#[derive(Default)]
+struct Filed {
     by_id: HashMap<String, Vec<usize>>,
     by_class: HashMap<String, Vec<usize>>,
     by_tag: HashMap<String, Vec<usize>>,
@@ -551,26 +570,28 @@ struct Index {
 }
 
 impl Index {
-    fn add(&mut self, sheet: &Sheet, origin: u8) {
-        for rule in &sheet.rules {
-            let declarations = Arc::new(rule.declarations.clone());
-            let media = Arc::new(rule.media.clone());
-            for selector in &rule.selectors {
+    /// The user agent's rules, then those of the page's `sheets`.
+    pub(crate) fn of<'a>(sheets: impl Iterator<Item = &'a Arc<Sheet>>) -> Self {
+        let mut index = Self::default();
+        index.add(ua_sheet(), ORIGIN_UA);
+        for sheet in sheets {
+            index.add(sheet, ORIGIN_AUTHOR);
+        }
+        index
+    }
+
+    fn add(&mut self, sheet: &Arc<Sheet>, origin: u8) {
+        for (rule, read) in sheet.rules.iter().enumerate() {
+            for (selector, read) in read.selectors.iter().enumerate() {
                 let at = self.entries.len();
-                let subject = &selector.compounds[0];
-                if let Some(id) = &subject.id {
-                    self.by_id.entry(id.clone()).or_default().push(at);
-                } else if let Some(class) = subject.classes.first() {
-                    self.by_class.entry(class.clone()).or_default().push(at);
-                } else if let Some(tag) = &subject.tag {
-                    self.by_tag.entry(tag.clone()).or_default().push(at);
-                } else {
-                    self.any.push(at);
+                self.all.add(&read.compounds[0], at);
+                if read.sees_user() {
+                    self.seeing_user.add(&read.compounds[0], at);
                 }
                 self.entries.push(Entry {
-                    selector: selector.clone(),
-                    declarations: declarations.clone(),
-                    media: media.clone(),
+                    sheet: sheet.clone(),
+                    rule,
+                    selector,
                     origin,
                     order: at as u32,
                 });
@@ -579,6 +600,31 @@ impl Index {
     }
 
     fn candidates<'a>(&'a self, e: &'a Element) -> impl Iterator<Item = &'a Entry> + 'a {
+        self.all.candidates(e).map(|i| &self.entries[i])
+    }
+
+    /// The candidates that may match as the user does one thing to the page
+    /// and not as they do another.
+    fn seeing_user<'a>(&'a self, e: &'a Element) -> impl Iterator<Item = &'a Entry> + 'a {
+        self.seeing_user.candidates(e).map(|i| &self.entries[i])
+    }
+}
+
+impl Filed {
+    /// Rule `at`, whose selector's subject this is.
+    fn add(&mut self, subject: &Compound, at: usize) {
+        if let Some(id) = &subject.id {
+            self.by_id.entry(id.clone()).or_default().push(at);
+        } else if let Some(class) = subject.classes.first() {
+            self.by_class.entry(class.clone()).or_default().push(at);
+        } else if let Some(tag) = &subject.tag {
+            self.by_tag.entry(tag.clone()).or_default().push(at);
+        } else {
+            self.any.push(at);
+        }
+    }
+
+    fn candidates<'a>(&'a self, e: &'a Element) -> impl Iterator<Item = usize> + 'a {
         let id = e.attr("id").and_then(|i| self.by_id.get(i));
         let classes = e.classes.iter().filter_map(|c| self.by_class.get(c));
         let tag = self.by_tag.get(&e.tag);
@@ -587,14 +633,14 @@ impl Index {
             .chain(tag)
             .chain(std::iter::once(&self.any))
             .flatten()
-            .map(|&i| &self.entries[i])
+            .copied()
     }
 }
 
 /// The user-agent sheet, read once.
-pub fn ua_sheet() -> &'static Sheet {
-    static SHEET: OnceLock<Sheet> = OnceLock::new();
-    SHEET.get_or_init(|| css::parse(UA_CSS))
+pub fn ua_sheet() -> &'static Arc<Sheet> {
+    static SHEET: OnceLock<Arc<Sheet>> = OnceLock::new();
+    SHEET.get_or_init(|| Arc::new(css::parse(UA_CSS)))
 }
 
 /// How far into the tree a styling goes.
@@ -609,58 +655,108 @@ pub enum Reach {
 
 /// The elements in the tree as far as `reach`, styled.
 pub fn compute(doc: &Document, env: &Env, state: State, reach: Reach) -> NodeMap<Style> {
-    let mut index = Index::default();
-    index.add(ua_sheet(), ORIGIN_UA);
-    for sheet in doc.parsed_sheets() {
-        index.add(sheet, ORIGIN_AUTHOR);
-    }
-    let matcher = Matcher::new(doc, state);
-    let root_initial = Style::initial();
-
+    let mut styling = Styling::new(doc, env, state);
     let mut styles: NodeMap<Style> = NodeMap::default();
-    let mut rem = 16.0;
     // Parents before their children, in document order.
     let mut left = vec![ROOT];
     while let Some(id) = left.pop() {
+        let Some((node, style)) = styling.element(id, &styles) else {
+            continue;
+        };
+        if reach == Reach::Whole || style.display != Display::None {
+            left.extend(node.children.iter().rev());
+        }
+        styles.insert(id, style);
+    }
+    styles
+}
+
+/// `styles`, as `compute` made them of what is shown with the user doing
+/// `was`, made as it would with `is`, the page and the screen the same: only
+/// what some rule matches in one and not in the other is styled again, with
+/// what is in it. A finger put down on a row of a long page changes the row.
+/// Whether what changed is only drawn otherwise, not laid out; `None`, and
+/// `styles` not to be used, when all must be styled again, and laid out: the
+/// font size everything is relative to changed, or what is shown.
+pub(crate) fn restyle(
+    doc: &Document,
+    env: &Env,
+    (was, is): (State, State),
+    styles: &mut NodeMap<Style>,
+) -> Option<bool> {
+    let before = Matcher::new(doc, was);
+    let mut styling = Styling::new(doc, env, is);
+    styling.rem = styles.get(&ROOT)?.font_size;
+    let mut repaint_only = true;
+    // Each with whether what it is in was styled again.
+    let mut left = vec![(ROOT, false)];
+    while let Some((id, inherits)) = left.pop() {
         let Some(node) = doc.nodes.get(&id) else {
             continue;
         };
         let Some(e) = node.element() else {
             continue;
         };
-        let parent = node
-            .parent
-            .and_then(|p| styles.get(&p))
-            .unwrap_or(&root_initial);
-        let mut style = Style::child_of(parent, &e.tag);
+        let flips = |entry: &Entry| {
+            let selector = entry.selector();
+            before.matches(selector, id) != styling.matcher.matches(selector, id)
+        };
+        let again = inherits || styling.index.seeing_user(e).any(flips);
+        let old = styles.get(&id)?;
+        let hidden = old.display == Display::None;
+        if again {
+            let (_, style) = styling.element(id, styles)?;
+            let relative = id == ROOT && old.font_size != style.font_size;
+            if relative || hidden != (style.display == Display::None) {
+                return None;
+            }
+            repaint_only &= old.same_layout(&style);
+            styles.insert(id, style);
+        }
+        if !hidden {
+            left.extend(node.children.iter().rev().map(|&child| (child, again)));
+        }
+    }
+    Some(repaint_only)
+}
 
-        // What applies, in cascade order.
-        let mut found: Vec<(Key, &Declaration)> = Vec::new();
-        for entry in index.candidates(e) {
-            if !entry.media.iter().all(|m| m.matches(env)) || !matcher.matches(&entry.selector, id)
-            {
-                continue;
-            }
-            for d in entry.declarations.iter() {
-                found.push((
-                    (
-                        d.important as u8,
-                        entry.origin,
-                        entry.selector.specificity,
-                        entry.order,
-                    ),
-                    d,
-                ));
-            }
+/// The elements of a page styled one by one, each after what it is in.
+struct Styling<'a> {
+    doc: &'a Document,
+    env: &'a Env,
+    index: &'a Index,
+    matcher: Matcher<'a>,
+    /// What the page's root is styled over.
+    initial: Style,
+    /// The root's font size, once that is styled.
+    rem: f32,
+}
+
+impl<'a> Styling<'a> {
+    fn new(doc: &'a Document, env: &'a Env, state: State) -> Self {
+        Self {
+            doc,
+            env,
+            index: doc.rules(),
+            matcher: Matcher::new(doc, state),
+            initial: Style::initial(),
+            rem: 16.0,
         }
-        for d in e.inline.iter() {
-            found.push(((d.important as u8, ORIGIN_INLINE, u32::MAX, 0), d));
-        }
-        found.sort_by_key(|(key, _)| *key);
+    }
+
+    /// The element `id` and its style, in what `styles` says of what it is
+    /// in; none when it is no element.
+    fn element(&mut self, id: NodeId, styles: &NodeMap<Style>) -> Option<(&'a Node, Style)> {
+        let node = self.doc.nodes.get(&id)?;
+        let e = node.element()?;
+        let parent = node.parent.and_then(|p| styles.get(&p));
+        let parent = parent.unwrap_or(&self.initial);
+        let mut style = Style::child_of(parent, &e.tag);
+        let found = self.found(id, e);
 
         // Custom properties first: every other value may refer to them.
         let mut vars: Option<HashMap<String, Arc<Vec<Token>>>> = None;
-        for (_, d) in found.iter().filter(|(_, d)| d.name.starts_with("--")) {
+        for d in found.iter().filter(|d| d.name.starts_with("--")) {
             let map = vars.get_or_insert_with(|| (*style.vars).clone());
             let resolved = substitute(&d.value, map, 0).unwrap_or_default();
             map.insert(d.name.clone(), Arc::new(resolved));
@@ -671,38 +767,56 @@ pub fn compute(doc: &Document, env: &Env, state: State, reach: Reach) -> NodeMap
 
         let mut cx = Ctx {
             em: parent.font_size,
-            rem,
-            vw: env.width,
-            vh: env.height,
+            rem: self.rem,
+            vw: self.env.width,
+            vh: self.env.height,
         };
         // Then what other values are relative to: the font size, for `em`,
         // and the colour, for `currentcolor`.
         let first = |n: &str| matches!(n, "font-size" | "font" | "color");
-        for (_, d) in found.iter().filter(|(_, d)| first(&d.name)) {
+        for d in found.iter().filter(|d| first(&d.name)) {
             if let Some(value) = resolve(&d.value, &style.vars) {
                 apply(&mut style, parent, &d.name, &value, &cx);
             }
         }
         cx.em = style.font_size;
         if id == ROOT {
-            rem = style.font_size;
-            cx.rem = rem;
+            cx.rem = style.font_size;
         }
-        for (_, d) in found
+        for d in found
             .iter()
-            .filter(|(_, d)| !first(&d.name) && !d.name.starts_with("--"))
+            .filter(|d| !first(&d.name) && !d.name.starts_with("--"))
         {
             if let Some(value) = resolve(&d.value, &style.vars) {
                 apply(&mut style, parent, &d.name, &value, &cx);
             }
         }
         finish(&mut style);
-        if reach == Reach::Whole || style.display != Display::None {
-            left.extend(node.children.iter().rev());
+        if id == ROOT {
+            self.rem = cx.rem;
         }
-        styles.insert(id, style);
+        Some((node, style))
     }
-    styles
+
+    /// What applies to an element, in cascade order: the last wins.
+    fn found(&self, id: NodeId, e: &'a Element) -> Vec<&'a Declaration> {
+        let mut found: Vec<(Key, &Declaration)> = Vec::new();
+        for entry in self.index.candidates(e) {
+            let (rule, selector) = (entry.rule(), entry.selector());
+            if !rule.media.iter().all(|m| m.matches(self.env))
+                || !self.matcher.matches(selector, id)
+            {
+                continue;
+            }
+            let (origin, order) = (entry.origin, entry.order);
+            let key = |d: &Declaration| (d.important as u8, origin, selector.specificity, order);
+            found.extend(rule.declarations.iter().map(|d| (key(d), d)));
+        }
+        let key = |d: &Declaration| (d.important as u8, ORIGIN_INLINE, u32::MAX, 0);
+        found.extend(e.inline.iter().map(|d| (key(d), d)));
+        found.sort_by_key(|(key, _)| *key);
+        found.into_iter().map(|(_, d)| d).collect()
+    }
 }
 
 /// `value` with every `var(--x, fallback)` replaced; `None` if one names a
