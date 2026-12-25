@@ -13,6 +13,7 @@
 //! node put inside itself — is ignored: a stale number is a bug in the guest,
 //! not worth stopping it for.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
@@ -238,6 +239,21 @@ pub struct Document {
     /// that scrolled to. Off, the root is as tall as its content, for a
     /// host that scrolls the whole page itself.
     scroll_root: bool,
+    /// What was found by the selectors looked for since the last change.
+    asked: RefCell<Asked>,
+}
+
+/// The most selectors whose elements are kept between changes.
+const MOST_ASKED: usize = 32;
+
+/// What `query_all` found in the tree as it is, by scope and selector: a
+/// host that draws a page looks for the same few in it at every frame, and
+/// a frame scrolled changes nothing of the tree.
+#[derive(Default)]
+struct Asked {
+    generation: u64,
+    state: State,
+    found: HashMap<(NodeId, String), Vec<NodeId>>,
 }
 
 struct LaidOut {
@@ -284,6 +300,7 @@ impl Document {
             scroll: NodeMap::default(),
             shift: None,
             scroll_root: false,
+            asked: RefCell::default(),
         };
         let root = doc
             .create_element("body")
@@ -1373,19 +1390,39 @@ impl Document {
         let Some(selectors) = css::selectors(css::trim(&css::tokenize(selector))) else {
             return Vec::new();
         };
-        let matcher = Matcher::new(self, self.state());
         // What must have an `id` is one of those that do; only several of the
         // same have an order to be put in.
         if let [selector] = &selectors[..] {
             if let Some(want) = selector.compounds.first().and_then(|c| c.id.as_ref()) {
                 let known = self.ids.get(want).map_or(&[][..], Vec::as_slice);
                 if known.len() < 2 {
+                    let matcher = Matcher::new(self, self.state());
                     let under = |id| id != scope && self.is_ancestor_or_self(scope, id);
                     let found = |&id: &NodeId| under(id) && matcher.matches(selector, id);
                     return known.iter().copied().filter(found).collect();
                 }
             }
         }
+        let (generation, state) = (self.generation, self.state());
+        let mut asked = self.asked.borrow_mut();
+        if (asked.generation, asked.state) != (generation, state) || asked.found.len() >= MOST_ASKED
+        {
+            *asked = Asked {
+                generation,
+                state,
+                found: HashMap::new(),
+            };
+        }
+        let found = asked.found.entry((scope, selector.to_owned()));
+        found
+            .or_insert_with(|| self.search(scope, &selectors))
+            .clone()
+    }
+
+    /// The elements under `scope` that any of `selectors` matches, in
+    /// document order.
+    fn search(&self, scope: NodeId, selectors: &[css::Selector]) -> Vec<NodeId> {
+        let matcher = Matcher::new(self, self.state());
         let mut out = Vec::new();
         let mut stack = Vec::new();
         let go_into = |id: NodeId, stack: &mut Vec<NodeId>| {
