@@ -1022,6 +1022,12 @@ impl Tree<'_> {
                 _ => return None,
             })
         };
+        // A sticky element is laid out where it is: its sides say how near
+        // those of what scrolls it it is kept, which painting does.
+        let inset = match s.position {
+            st::Position::Sticky => [Length::Auto; 4],
+            _ => s.inset,
+        };
         let line = |l: st::Line| match l {
             st::Line::Auto => tf::GridPlacement::Auto,
             st::Line::Index(i) => tf::prelude::line(i),
@@ -1056,10 +1062,10 @@ impl Tree<'_> {
                 st::Position::Absolute | st::Position::Fixed => tf::Position::Absolute,
             },
             inset: tf::Rect {
-                top: self.lpa(s.inset[0]),
-                right: self.lpa(s.inset[1]),
-                bottom: self.lpa(s.inset[2]),
-                left: self.lpa(s.inset[3]),
+                top: self.lpa(inset[0]),
+                right: self.lpa(inset[1]),
+                bottom: self.lpa(inset[2]),
+                left: self.lpa(inset[3]),
             },
             size: tf::Size {
                 width: self.dim(s.width),

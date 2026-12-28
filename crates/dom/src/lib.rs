@@ -1530,6 +1530,14 @@ impl Document {
         }
     }
 
+    /// An element's border box where it is drawn, by the last layout: moved
+    /// by all that scrolls it, or kept as those scroll (`position: fixed`,
+    /// `sticky`); or a text node's paragraph.
+    pub fn seen_at(&self, id: NodeId) -> Option<layout::Rect> {
+        let (s, l) = (self.styled.as_ref()?, self.laid_out.as_ref()?);
+        paint::seen_at(self, &s.styles, &l.layout, id)
+    }
+
     /// The element under `(x, y)` on the page, by the last layout.
     pub fn hit(&self, fonts: &dyn layout::Fonts, x: f32, y: f32) -> Option<NodeId> {
         match (&self.styled, &self.laid_out) {

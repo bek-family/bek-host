@@ -164,7 +164,9 @@ element answers.
   named colours.
 - **Layout**: `display: block | flex | grid | inline | inline-block | none |
   contents`, flex and grid in full (`repeat()`, `minmax()`, `fr`, spans,
-  `auto-fill`), `position: relative | absolute`, `float`, `gap`,
+  `auto-fill`), `position: relative | absolute | sticky` (kept as far from
+  what scrolls it as its `top`, or another side, says, while the box it is in
+  is seen: a day's date over its messages, the day a box of its own), `float`, `gap`,
   `box-sizing`, `aspect-ratio`, `overflow: hidden | auto | scroll` (which
   scrolls, by wheel and by touch), `z-index`.
 - **Look**: backgrounds and `linear-gradient()`, borders and `border-radius`,

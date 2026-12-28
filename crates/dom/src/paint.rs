@@ -7,7 +7,7 @@
 //! opacity multiplies down the tree, which control sits where. A renderer
 //! (`gui.rs`) turns each `Item` into its own shapes and widgets.
 
-use super::layout::{Approx, Content, Font, Fonts, InlineBox, Layout, Paragraph, Rect};
+use super::layout::{Approx, Content, Font, Fonts, InlineBox, Layout, Paragraph, Placed, Rect};
 use super::style::{self as st, BorderStyle, Gradient, Shadow, Style};
 use super::svg::{self, Shape};
 use super::values::{self, Color, Length};
@@ -134,6 +134,12 @@ struct Walk {
     dx: f32,
     dy: f32,
     clip: Option<Rect>,
+    /// What a sticky element is kept in sight of, where it is drawn: the
+    /// nearest container that clips, within its padding.
+    port: Option<Rect>,
+    /// The box around, within its padding and where it is drawn: a sticky
+    /// element does not leave it.
+    within: Rect,
     opacity: f32,
     visible: bool,
 }
@@ -143,6 +149,13 @@ impl Walk {
         dx: 0.0,
         dy: 0.0,
         clip: None,
+        port: None,
+        within: Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+        },
         opacity: 1.0,
         visible: true,
     };
@@ -309,8 +322,7 @@ fn paint(
     out: &mut Vec<Item>,
 ) {
     let b = &layout.boxes[i];
-    let w = pinned(doc, styles, &b.content, w);
-    let w = shifted(doc, &b.content, w);
+    let w = shifted(doc, &b.content, entered(doc, styles, b, w));
     let rect = w.place(b.rect);
     match &b.content {
         Content::Line => {
@@ -358,37 +370,136 @@ fn paint(
             if b.children.is_empty() {
                 return;
             }
-            let (clip, scroll) = clips(doc, *id, s);
-            let mut inner = Walk {
+            let inner = Walk {
                 opacity,
                 visible,
-                ..w
+                ..inside(doc, styles, layout, i, w)
             };
-            if clip {
-                let area = b.padding_rect();
-                let area = w.place(area);
-                let narrowed = w.clip.map_or(area, |c| c.intersect(&area));
-                inner.clip = Some(narrowed);
-                out.push(Item::Clip(narrowed));
-            }
-            if scroll {
-                let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                let (mx, my) = max_scroll(layout, styles, *id);
-                inner.dx -= sx.clamp(0.0, mx);
-                inner.dy -= sy.clamp(0.0, my);
-            }
+            let clip = inner.clip.filter(|_| clips(doc, *id, s).0);
+            out.extend(clip.map(Item::Clip));
             for &c in &b.children {
                 paint(doc, styles, layout, c, inner, out);
             }
-            if clip {
-                out.push(Item::Unclip);
-            }
+            out.extend(clip.map(|_| Item::Unclip));
         }
     }
 }
 
-/// The walk moved sideways at the element a finger is moving
-/// (`Document::shift`).
+/// The walk come to `b`: at its own place on the page, or where it is kept
+/// as what is around it scrolls.
+fn entered(doc: &Document, styles: &NodeMap<Style>, b: &Placed, w: Walk) -> Walk {
+    stuck(styles, b, pinned(doc, styles, &b.content, w))
+}
+
+/// The walk gone on from the box `i` to what is in it: clipped to it, and
+/// scrolled, as its `overflow` says.
+fn inside(doc: &Document, styles: &NodeMap<Style>, layout: &Layout, i: usize, w: Walk) -> Walk {
+    let b = &layout.boxes[i];
+    let Content::Element(id) = &b.content else {
+        return w;
+    };
+    let Some(s) = styles.get(id) else { return w };
+    let (clip, scroll) = clips(doc, *id, s);
+    let mut inner = w;
+    let mut within = b.content_rect();
+    if clip {
+        let area = w.place(b.padding_rect());
+        inner.clip = Some(w.clip.map_or(area, |c| c.intersect(&area)));
+        inner.port = Some(w.place(within));
+        // All there is to scroll to is within it.
+        let [over, right, under, left] = b.padding;
+        within.w = within.w.max(b.extent.0 - left - right);
+        within.h = within.h.max(b.extent.1 - over - under);
+    }
+    if scroll {
+        let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
+        let (mx, my) = max_scroll(layout, styles, *id);
+        inner.dx -= sx.clamp(0.0, mx);
+        inner.dy -= sy.clamp(0.0, my);
+    }
+    inner.within = inner.place(within);
+    inner
+}
+
+/// A sticky element moved from its place as far as its `top` (or another
+/// side's) asks for to be in sight of what scrolls it, and no further than
+/// the end of the box it is in: pushed out with it.
+fn stuck(styles: &NodeMap<Style>, b: &Placed, w: Walk) -> Walk {
+    let (Content::Element(id), Some(port)) = (&b.content, w.port) else {
+        return w;
+    };
+    let Some(s) = styles.get(id) else { return w };
+    if s.position != st::Position::Sticky {
+        return w;
+    }
+    let is = w.place(b.rect);
+    // A share of a margin is of the width around, whichever side it is.
+    let margin = s.margin.map(|l| l.resolve(w.within.w).unwrap_or(0.0));
+    let [top, right, bottom, left] = s.inset;
+    let across = Along {
+        is: (is.x, is.x + is.w),
+        port: (port.x, port.x + port.w),
+        within: (w.within.x + margin[3], w.within.x + w.within.w - margin[1]),
+    };
+    let down = Along {
+        is: (is.y, is.y + is.h),
+        port: (port.y, port.y + port.h),
+        within: (w.within.y + margin[0], w.within.y + w.within.h - margin[2]),
+    };
+    Walk {
+        dx: w.dx + across.kept(left.resolve(port.w), right.resolve(port.w)),
+        dy: w.dy + down.kept(top.resolve(port.h), bottom.resolve(port.h)),
+        ..w
+    }
+}
+
+/// Where a sticky element is along one way, from its start to its end; what
+/// it is kept in sight of, and what it stays in.
+struct Along {
+    is: (f32, f32),
+    port: (f32, f32),
+    within: (f32, f32),
+}
+
+impl Along {
+    /// How far it is moved to be `start` from the start of what it is kept
+    /// in sight of, or `end` from its end: the start's, when both ask.
+    fn kept(&self, start: Option<f32>, end: Option<f32>) -> f32 {
+        let on = start.map_or(0.0, |start| self.port.0 + start - self.is.0);
+        if on > 0.0 {
+            return on.min(self.within.1 - self.is.1).max(0.0);
+        }
+        let back = end.map_or(0.0, |end| self.is.1 - (self.port.1 - end));
+        -back.min(self.is.0 - self.within.0).max(0.0)
+    }
+}
+
+/// An element's border box, or a text node's paragraph, where it is drawn:
+/// moved by all that scrolls it, or kept as those scroll.
+pub fn seen_at(
+    doc: &Document,
+    styles: &NodeMap<Style>,
+    layout: &Layout,
+    id: NodeId,
+) -> Option<Rect> {
+    let &i = layout
+        .by_node
+        .get(&id)
+        .or_else(|| layout.by_text.get(&id))?;
+    let mut around: Vec<usize> = Vec::new();
+    let mut at = doc.parent(id);
+    while let Some(parent) = at {
+        around.extend(layout.by_node.get(&parent));
+        at = doc.parent(parent);
+    }
+    let w = around.iter().rev().fold(Walk::PAGE, |w, &i| {
+        let w = entered(doc, styles, &layout.boxes[i], w);
+        inside(doc, styles, layout, i, w)
+    });
+    let b = &layout.boxes[i];
+    Some(entered(doc, styles, b, w).place(b.rect))
+}
+
 /// A fixed element at its place in the viewport, whatever the page
 /// around it has scrolled, when the page scrolls within its viewport.
 fn pinned(doc: &Document, styles: &NodeMap<Style>, content: &Content, w: Walk) -> Walk {
@@ -409,6 +520,8 @@ fn pinned(doc: &Document, styles: &NodeMap<Style>, content: &Content, w: Walk) -
     }
 }
 
+/// The walk moved sideways at the element a finger is moving
+/// (`Document::shift`).
 fn shifted(doc: &Document, content: &Content, w: Walk) -> Walk {
     match (content, doc.shift) {
         (Content::Element(id), Some((moving, by))) if *id == moving => Walk { dx: w.dx + by, ..w },
@@ -759,7 +872,7 @@ fn hit_box(
         return None;
     }
     let b = &layout.boxes[i];
-    let w = pinned(doc, styles, &b.content, w);
+    let w = entered(doc, styles, b, w);
     let rect = w.place(b.rect);
     match &b.content {
         Content::Line => b
@@ -785,21 +898,10 @@ fn hit_box(
             if s.opacity * w.opacity <= 0.0 {
                 return None;
             }
-            let (clip, scroll) = clips(doc, *id, s);
-            let mut inner = Walk {
+            let inner = Walk {
                 visible: s.visibility == st::Visibility::Visible,
-                ..w
+                ..inside(doc, styles, layout, i, w)
             };
-            if clip {
-                let area = w.place(b.padding_rect());
-                inner.clip = Some(w.clip.map_or(area, |c| c.intersect(&area)));
-            }
-            if scroll {
-                let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                let (mx, my) = max_scroll(layout, styles, *id);
-                inner.dx -= sx.clamp(0.0, mx);
-                inner.dy -= sy.clamp(0.0, my);
-            }
             if let Some(h) = b
                 .children
                 .iter()
@@ -872,24 +974,10 @@ fn areas(
     out: &mut Vec<(NodeId, Rect)>,
 ) {
     let b = &layout.boxes[i];
-    let w = pinned(doc, styles, &b.content, w);
-    let mut inner = w;
+    let inner = inside(doc, styles, layout, i, entered(doc, styles, b, w));
     if let Content::Element(id) = &b.content {
-        if let Some(s) = styles.get(id) {
-            let (clip, scroll) = clips(doc, *id, s);
-            if clip {
-                let area = w.place(b.padding_rect());
-                let shown = w.clip.map_or(area, |c| c.intersect(&area));
-                inner.clip = Some(shown);
-                if scroll {
-                    out.push((*id, shown));
-                    let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                    let (mx, my) = max_scroll(layout, styles, *id);
-                    inner.dx -= sx.clamp(0.0, mx);
-                    inner.dy -= sy.clamp(0.0, my);
-                }
-            }
-        }
+        let scrolls = styles.get(id).is_some_and(|s| clips(doc, *id, s).1);
+        out.extend(inner.clip.filter(|_| scrolls).map(|shown| (*id, shown)));
     }
     for &c in &b.children {
         areas(doc, styles, layout, c, inner, out);
