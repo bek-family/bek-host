@@ -243,6 +243,9 @@ pub struct Document {
     /// how far: drawn moved by that, with all in it; its box, and what a
     /// tap finds, stay where they were.
     pub shift: Option<(NodeId, f32)>,
+    /// What each element was last told of itself ([`Document::tell`]), by
+    /// the kind of event.
+    told: NodeMap<Vec<(&'static str, bool)>>,
     /// Whether the page scrolls within its viewport, as a browser's does:
     /// its root as tall as the viewport, what its content holds beyond
     /// that scrolled to. Off, the root is as tall as its content, for a
@@ -327,6 +330,7 @@ impl Document {
             layout_dirty: true,
             scroll: NodeMap::default(),
             shift: None,
+            told: NodeMap::default(),
             scroll_root: false,
             asked: RefCell::default(),
         };
@@ -619,6 +623,7 @@ impl Document {
         while let Some(n) = stack.pop() {
             if let Some(node) = self.nodes.remove(&n) {
                 self.bytes = self.bytes.saturating_sub(node.cost());
+                self.told.remove(&n);
                 if let Some(was) = node.element().and_then(|e| e.attr("id")) {
                     self.forget_id(was, n);
                 }
@@ -983,7 +988,33 @@ impl Document {
                 e.listeners.retain(|k| *k != kind);
             }
         })?;
+        if let Some(told) = self.told.get_mut(&id) {
+            told.retain(|(k, _)| *k != kind);
+        }
         Ok(())
+    }
+
+    /// Something that `is` so of the element `id`, or is not, said to it as
+    /// an event of `kind` whose value is `true` or `false`, if it listens
+    /// for that itself and was not told the same last: what a host looks at
+    /// in every frame (whether a list is at its end), an app hears once.
+    pub fn tell(&mut self, kind: &'static str, id: NodeId, is: bool) {
+        let element = self.nodes.get(&id).and_then(Node::element);
+        let listens = element.is_some_and(|e| e.listeners.iter().any(|k| k == kind));
+        // With no room for it, it is told in another frame.
+        if !listens || self.told(kind, id) == Some(is) || self.events.len() >= MAX_EVENTS {
+            return;
+        }
+        let told = self.told.entry(id).or_default();
+        told.retain(|(k, _)| *k != kind);
+        told.push((kind, is));
+        self.dispatch(kind, id, if is { "true" } else { "false" }, 0.0, 0.0);
+    }
+
+    /// What the element `id` was last told by [`Document::tell`].
+    pub fn told(&self, kind: &str, id: NodeId) -> Option<bool> {
+        let told = self.told.get(&id)?;
+        told.iter().find(|(k, _)| *k == kind).map(|(_, is)| *is)
     }
 
     pub fn take_events(&mut self) -> Vec<Event> {
