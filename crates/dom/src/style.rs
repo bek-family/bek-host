@@ -173,6 +173,7 @@ keywords!(WhiteSpace {
 });
 // A word longer than its line: past the line's end, or broken onto the next.
 keywords!(FieldSizing { Fixed = "fixed", Content = "content" });
+keywords!(TextSizeAdjust { Auto = "auto", None = "none" });
 keywords!(OverflowWrap { Normal = "normal", BreakWord = "break-word", Anywhere = "anywhere" });
 /// The icon font a text is set in, when it is one: Material Symbols,
 /// outlined or filled, the text's words being the icons' names (`wifi`).
@@ -368,6 +369,8 @@ pub struct Style {
     pub text_align: TextAlign,
     pub white_space: WhiteSpace,
     pub overflow_wrap: OverflowWrap,
+    /// Whether its text is larger as the person asks all text to be.
+    pub text_size_adjust: TextSizeAdjust,
     pub text_transform: TextTransform,
     pub letter_spacing: f32,
     /// `UNDERLINE` | `LINE_THROUGH` | `OVERLINE`. Not inherited in CSS, but
@@ -445,6 +448,7 @@ impl Style {
             text_align: TextAlign::Start,
             white_space: WhiteSpace::Normal,
             overflow_wrap: OverflowWrap::Normal,
+            text_size_adjust: TextSizeAdjust::Auto,
             text_transform: TextTransform::None,
             letter_spacing: 0.0,
             text_decoration: 0,
@@ -477,6 +481,7 @@ impl Style {
         self.text_align = p.text_align;
         self.white_space = p.white_space;
         self.overflow_wrap = p.overflow_wrap;
+        self.text_size_adjust = p.text_size_adjust;
         self.text_transform = p.text_transform;
         self.letter_spacing = p.letter_spacing;
         self.text_decoration = p.text_decoration;
@@ -1309,6 +1314,12 @@ fn apply(s: &mut Style, parent: &Style, name: &str, value: &[Token], cx: &Ctx) {
             &mut s.field_sizing,
             kw.as_deref().and_then(FieldSizing::parse),
         ),
+        // A percentage is not taken: 100% is in many a sheet begun for a
+        // browser, and would keep the person's own size from all its text.
+        "text-size-adjust" | "-webkit-text-size-adjust" => set(
+            &mut s.text_size_adjust,
+            kw.as_deref().and_then(TextSizeAdjust::parse),
+        ),
         "overflow-wrap" | "word-wrap" => set(
             &mut s.overflow_wrap,
             kw.as_deref().and_then(OverflowWrap::parse),
@@ -1989,6 +2000,9 @@ fn copy_property(s: &mut Style, from: &Style, name: &str) {
         "white-space" => s.white_space = from.white_space,
         "field-sizing" => s.field_sizing = from.field_sizing,
         "overflow-wrap" | "word-wrap" => s.overflow_wrap = from.overflow_wrap,
+        "text-size-adjust" | "-webkit-text-size-adjust" => {
+            s.text_size_adjust = from.text_size_adjust;
+        }
         "text-transform" => s.text_transform = from.text_transform,
         "letter-spacing" => s.letter_spacing = from.letter_spacing,
         "text-decoration" | "text-decoration-line" => s.text_decoration = from.text_decoration,
@@ -2241,6 +2255,9 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
     }
     if style.field_sizing != base.field_sizing {
         put("field-sizing", style.field_sizing.css().into());
+    }
+    if style.text_size_adjust != base.text_size_adjust {
+        put("text-size-adjust", style.text_size_adjust.css().into());
     }
     if style.overflow_wrap != base.overflow_wrap {
         put("overflow-wrap", style.overflow_wrap.css().into());

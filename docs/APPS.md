@@ -173,7 +173,9 @@ element answers.
   `line-height`, `text-align`, `text-decoration`, `text-transform`,
   `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow: ellipsis`,
   `cursor`, `caret-color`, `list-style`, `object-fit`, and a `textarea` as tall
-  as its text (`field-sizing: content`).
+  as its text (`field-sizing: content`). `text-size-adjust: none` keeps text
+  at its size where the person has asked for larger text: an emoji that is a
+  picture, a number in a round badge.
 - **`@media`** on `min-`/`max-width` and `-height`, `orientation`,
   `prefers-color-scheme` and `hover`.
 - What a sheet cannot say is skipped and logged (`css: skipped …`).

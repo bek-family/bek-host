@@ -30,6 +30,10 @@ use super::{Document, Kind, NodeId, NodeMap, ROOT};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Font {
     pub size: f32,
+    /// That size whatever size the person asks text to be
+    /// (`text-size-adjust: none`): letters that are pictures, or are in a
+    /// shape that does not grow.
+    pub fixed: bool,
     /// As CSS counts it: 400 regular, 700 bold.
     pub weight: u16,
     pub italic: bool,
@@ -56,6 +60,7 @@ impl Font {
     fn of(s: &Style) -> Font {
         Font {
             size: s.font_size,
+            fixed: s.text_size_adjust == st::TextSizeAdjust::None,
             weight: s.font_weight,
             italic: s.italic,
             mono: s.monospace,
@@ -93,6 +98,7 @@ impl Run {
             text: ROOM.into(),
             font: Font {
                 size: ROOM_SIZE,
+                fixed: true,
                 icons: IconFont::None,
                 decoration: 0,
                 letter_spacing: width - ROOM_LETTER,
