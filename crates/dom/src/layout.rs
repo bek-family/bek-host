@@ -394,6 +394,8 @@ struct TBox {
     unrounded: tf::Layout,
     layout: tf::Layout,
     replaced: Replaced,
+    /// The text a field is as tall as (`field-sizing: content`).
+    grows_by: Option<Paragraph>,
     min_width: Cell<Option<f32>>,
     /// What its text measured at the widths asked so far: taffy asks the same
     /// width again under other constraints, and a measure is the dear part.
@@ -574,6 +576,7 @@ impl Tree<'_> {
             unrounded: tf::Layout::with_order(0),
             layout: tf::Layout::with_order(0),
             replaced,
+            grows_by: None,
             min_width: Cell::new(None),
             measured: std::cell::RefCell::new(Vec::new()),
             ordinal: 0,
@@ -603,10 +606,18 @@ impl Tree<'_> {
             }
             ts.item_is_replaced = true;
         }
+        // What a button holds is in its middle, as browsers have it.
+        if e.tag == "button" && ts.display == tf::Display::Block {
+            ts.display = tf::Display::Flex;
+            ts.flex_direction = tf::FlexDirection::Column;
+            ts.justify_content = tf::JustifyContent::CENTER;
+            ts.align_items = tf::AlignItems::STRETCH;
+        }
         let at = self.push(Content::Element(id), ts, replaced);
         self.by_node.insert(id, at);
         let positioned = !matches!(s.position, st::Position::Static);
         self.boxes[at].z = (s.z_index.unwrap_or(0), positioned);
+        self.boxes[at].grows_by = (doc.grows(id, s)).then(|| text_within(id, e, s));
         if replaced != Replaced::None || is_leaf_control(e) {
             return at;
         }
@@ -1144,6 +1155,17 @@ fn measure(
             }
         }
         _ => {
+            if let (Some(text), Replaced::Field { width, .. }) = (&b.grows_by, b.replaced) {
+                let width = known.width.unwrap_or(match available.width {
+                    tf::AvailableSpace::Definite(w) => w,
+                    _ => width,
+                });
+                let (_, h) = memo(b, Some(width), || fonts.measure(text, Some(width)));
+                return tf::Size {
+                    width,
+                    height: known.height.unwrap_or(h),
+                };
+            }
             let (w, h) = match b.replaced {
                 Replaced::None => (0.0, 0.0),
                 Replaced::Field { lines, line, width } => (width, lines * line),
@@ -1166,7 +1188,7 @@ fn measure(
 fn is_leaf_control(e: &super::Element) -> bool {
     matches!(
         e.tag.as_str(),
-        "input" | "textarea" | "img" | "progress" | "select" | "br" | "hr"
+        "input" | "textarea" | "img" | "svg" | "progress" | "select" | "br" | "hr"
     )
 }
 
@@ -1216,8 +1238,39 @@ fn replaced(
             line,
             width: s.font_size * 11.0,
         },
+        // As a picture: a side given sizes the other by its shape.
+        "svg" => {
+            let (w, h) = super::svg::natural_size(e);
+            Replaced::Image { w, h }
+        }
         "progress" => Replaced::Fixed { w: 160.0, h: 8.0 },
         _ => Replaced::None,
+    }
+}
+
+/// What the text area `e` holds, or says while it holds nothing, as its
+/// lines are drawn: its last line too, when nothing is on it yet.
+fn text_within(id: NodeId, e: &super::Element, s: &Style) -> Paragraph {
+    let shown = match e.value.as_str() {
+        "" => e.attr("placeholder").unwrap_or_default(),
+        value => value,
+    };
+    let mut text = shown.to_string();
+    if text.is_empty() || text.ends_with('\n') {
+        text.push('.');
+    }
+    let font = Font::of(s);
+    Paragraph {
+        runs: vec![Run {
+            text,
+            font,
+            node: id,
+        }],
+        align: Align::Left,
+        wrap: true,
+        breaks: true,
+        line_height: font.line,
+        ellipsis: false,
     }
 }
 

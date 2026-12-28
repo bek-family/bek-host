@@ -172,7 +172,8 @@ element answers.
   (600 and up is bold), `font-style`, `font-family: monospace`,
   `line-height`, `text-align`, `text-decoration`, `text-transform`,
   `letter-spacing`, `white-space`, `overflow-wrap`, `text-overflow: ellipsis`,
-  `cursor`, `list-style`, `object-fit`.
+  `cursor`, `caret-color`, `list-style`, `object-fit`, and a `textarea` as tall
+  as its text (`field-sizing: content`).
 - **`@media`** on `min-`/`max-width` and `-height`, `orientation`,
   `prefers-color-scheme` and `hover`.
 - What a sheet cannot say is skipped and logged (`css: skipped …`).

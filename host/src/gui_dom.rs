@@ -22,6 +22,7 @@ use crate::dom::css::Env;
 use crate::dom::layout::{Align, Font, Fonts, Paragraph, Rect};
 use crate::dom::paint::Item;
 use crate::dom::style::{self as st, Gradient, LINE_THROUGH, UNDERLINE};
+use crate::dom::svg::{self, Step};
 use crate::dom::values::Color;
 use crate::dom::NodeId;
 use crate::shell::Shell;
@@ -405,14 +406,19 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
                 rect,
                 switch: true,
                 checked,
+                mark,
                 ..
             } => {
-                // The knob, white, at the right of its track when on.
+                // The knob, at the right of its track when on.
                 let r = to_screen(&rect);
-                let radius = r.height() * 0.4;
+                let radius = r.height() * 0.37;
                 let inset = r.height() / 2.0;
-                let x = if checked { r.right() - inset } else { r.left() + inset };
-                painter.circle_filled(Pos2::new(x, r.center().y), radius, Color32::WHITE);
+                let x = if checked {
+                    r.right() - inset
+                } else {
+                    r.left() + inset
+                };
+                painter.circle_filled(Pos2::new(x, r.center().y), radius, color32(mark));
             }
             Item::Check {
                 rect,
@@ -477,6 +483,14 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
                 let mut r = to_screen(&rect);
                 r.set_width(r.width() * fraction);
                 painter.rect_filled(r, corners(radius), color32(color));
+            }
+            Item::Shape { rect, shape } => {
+                let clip = to_screen(&rect);
+                draw_shape(
+                    &painter.with_clip_rect(painter.clip_rect().intersect(clip)),
+                    clip.min,
+                    &shape,
+                );
             }
             Item::Marker {
                 rect,
@@ -978,12 +992,62 @@ fn paint_bounds(item: &Item) -> Option<(Rect, f32)> {
         | Item::Border { rect, .. }
         | Item::Image { rect, .. }
         | Item::Check { rect, .. }
+        | Item::Shape { rect, .. }
         | Item::Progress { rect, .. } => Some((*rect, 1.0)),
         // Drawn left of its item, a number or a bullet wide.
         Item::Marker { rect, .. } => Some((*rect, 48.0)),
         // Text may hang past its box (a long word, an italic's overhang).
         Item::Text { rect, .. } => Some((*rect, 8.0)),
         _ => None,
+    }
+}
+
+/// How many lines a curve of a drawing is drawn as.
+const CURVE: usize = 12;
+
+/// A shape of a drawing (`svg`) whose box's top left is `from`: its curves
+/// as short lines. A fill is egui's, right for a figure without hollows.
+fn draw_shape(painter: &egui::Painter, from: Pos2, shape: &svg::Shape) {
+    let at = |(x, y): (f32, f32)| from + egui::vec2(x, y);
+    let mut figures: Vec<(Vec<Pos2>, bool)> = Vec::new();
+    for step in &shape.outline {
+        match (*step, figures.last_mut()) {
+            (Step::Move(to), _) => figures.push((vec![at(to)], false)),
+            (Step::Line(to), Some((points, _))) => points.push(at(to)),
+            (Step::Curve(a, b, to), Some((points, _))) => {
+                let first = *points.last().expect("a figure begins somewhere");
+                let points4 = [first, at(a), at(b), at(to)];
+                let curve = egui::epaint::CubicBezierShape::from_points_stroke(
+                    points4,
+                    false,
+                    Color32::TRANSPARENT,
+                    Stroke::NONE,
+                );
+                points.extend((1..=CURVE).map(|i| curve.sample(i as f32 / CURVE as f32)));
+            }
+            (Step::Close, Some((_, closed))) => *closed = true,
+            (_, None) => {}
+        }
+    }
+    for (points, closed) in figures {
+        if let Some(fill) = shape.fill {
+            let figure = Shape::convex_polygon(points.clone(), color32(fill), Stroke::NONE);
+            painter.add(figure);
+        }
+        let Some(pen) = shape.stroke else {
+            continue;
+        };
+        let stroke = Stroke::new(pen.width, color32(pen.color));
+        if pen.round && !closed {
+            for end in [points.first(), points.last()].into_iter().flatten() {
+                painter.circle_filled(*end, pen.width / 2.0, stroke.color);
+            }
+        }
+        painter.add(if closed {
+            Shape::closed_line(points, stroke)
+        } else {
+            Shape::line(points, stroke)
+        });
     }
 }
 

@@ -9,6 +9,7 @@
 
 use super::layout::{Content, Font, Fonts, Layout, Paragraph, Rect};
 use super::style::{self as st, BorderStyle, Gradient, Shadow, Style};
+use super::svg::{self, Shape};
 use super::values::{self, Color};
 use super::{Document, Kind, NodeId, NodeMap, ROOT};
 
@@ -70,6 +71,8 @@ pub enum Item {
         readonly: bool,
         /// `maxlength`.
         max_chars: Option<usize>,
+        /// `caret-color`, else its text's.
+        caret: Color,
     },
     /// A `select`, closed: the chosen option and an arrow; its options are
     /// the renderer's to offer when it is tapped.
@@ -107,6 +110,12 @@ pub enum Item {
         radius: [f32; 4],
         fraction: f32,
         color: Color,
+    },
+    /// A shape of a drawing (`svg`) whose box is `rect`: its outline is from
+    /// the box's top left, and may reach past it, where nothing is drawn.
+    Shape {
+        rect: Rect,
+        shape: Shape,
     },
     /// A list item's bullet or number, left of `rect`, its first line.
     Marker {
@@ -262,6 +271,16 @@ impl Item {
             Item::Progress { rect, fraction, .. } => {
                 format!("progress {} {}%", at(rect), n(fraction * 100.0))
             }
+            Item::Shape { rect, shape } => {
+                let paint = |c: Option<Color>| c.map_or("none".to_string(), |c| c.css());
+                format!(
+                    "shape {} {} steps, fill {}, stroke {}",
+                    at(rect),
+                    shape.outline.len(),
+                    paint(shape.fill),
+                    paint(shape.stroke.map(|s| s.color))
+                )
+            }
             Item::Marker {
                 rect,
                 kind,
@@ -319,7 +338,11 @@ fn paint(
             let e = doc.nodes.get(id).and_then(|n| n.element());
             if visible {
                 decorate(s, &rect, b.border, opacity, out);
-                if let Some(e) = e {
+                if e.is_some_and(|e| e.tag == "svg") {
+                    let rect = rect.inset(b.border).inset(b.padding);
+                    let shapes = svg::shapes(doc, styles, *id, (rect.w, rect.h), opacity);
+                    out.extend(shapes.into_iter().map(|shape| Item::Shape { rect, shape }));
+                } else if let Some(e) = e {
                     control(doc, *id, e, s, &rect, b, opacity, out);
                 }
                 if s.display == st::Display::ListItem && s.list_style != st::ListStyle::None {
@@ -422,10 +445,9 @@ fn decorate(s: &Style, rect: &Rect, border: [f32; 4], opacity: f32, out: &mut Ve
             radius,
             gradient: Gradient {
                 angle: g.angle,
-                stops: g
-                    .stops
-                    .iter()
-                    .map(|(c, at)| (c.faded(opacity), *at))
+                stops: clear_as_beside(&g.stops)
+                    .into_iter()
+                    .map(|(c, at)| (c.faded(opacity), at))
                     .collect(),
             },
         });
@@ -440,6 +462,30 @@ fn decorate(s: &Style, rect: &Rect, border: [f32; 4], opacity: f32, out: &mut Ve
             style: s.border_style[0],
         });
     }
+}
+
+/// A gradient's stops with each clear one in the colour of the stop beside
+/// it, as clear: a colour fades to `transparent` as itself, not through
+/// black, whose clearness that is. One between two colours is one of each.
+fn clear_as_beside(stops: &[(Color, Option<f32>)]) -> Vec<(Color, Option<f32>)> {
+    let clear = |beside: Option<&(Color, Option<f32>)>| {
+        let [r, g, b, _] = beside?.0 .0;
+        Some(Color([r, g, b, 0]))
+    };
+    let mut out = Vec::new();
+    for (i, &(color, at)) in stops.iter().enumerate() {
+        if !color.is_transparent() {
+            out.push((color, at));
+            continue;
+        }
+        let before = i.checked_sub(1).and_then(|before| clear(stops.get(before)));
+        let after = clear(stops.get(i + 1));
+        // Two of them stand in one place only where it is said.
+        let both = at.is_some() || before.is_none();
+        out.extend(before.map(|color| (color, at)));
+        out.extend(after.filter(|_| both).map(|color| (color, at)));
+    }
+    out
 }
 
 /// What a control draws inside its box, beyond its CSS.
@@ -461,12 +507,7 @@ fn control(
             checked: e.checked,
             radio: e.is_radio(),
             switch: e.attr("switch").is_some(),
-            mark: contrast(if s.background.is_transparent() {
-                s.color
-            } else {
-                s.background
-            })
-            .faded(opacity),
+            mark: check_mark(e.attr("switch").is_some(), s).faded(opacity),
         }),
         "input" if e.input_type() == "range" => {
             let num = |k: &str, d: f32| {
@@ -504,6 +545,7 @@ fn control(
             disabled: doc.disabled(id),
             readonly: e.attr("readonly").is_some(),
             max_chars: e.attr("maxlength").and_then(|m| m.trim().parse().ok()),
+            caret: s.caret_color.unwrap_or(s.color).faded(opacity),
         }),
         "select" => out.push(Item::Select {
             rect: content,
@@ -552,6 +594,18 @@ fn accent(s: &Style) -> Color {
 }
 
 /// Black or white, whichever reads on `c`.
+/// What a checkbox's tick or a radio's dot is drawn in, seen on the box; a
+/// switch's knob is in its `color`.
+fn check_mark(switch: bool, s: &Style) -> Color {
+    if switch {
+        s.color
+    } else if s.background.is_transparent() {
+        contrast(s.color)
+    } else {
+        contrast(s.background)
+    }
+}
+
 fn contrast(c: Color) -> Color {
     let [r, g, b, _] = c.0;
     let luma = 0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32;

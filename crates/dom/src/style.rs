@@ -37,7 +37,7 @@ pub const UA_CSS: &str = concat!(
   --bek-bg: #ffffff; --bek-surface: #f0f4f7; --bek-border: #dce4ea;
   --bek-text: #101e31; --bek-muted: #516279; --bek-accent: #00665d;
   --bek-accent-text: #ffffff; --bek-accent-wash: #e1f1ee;
-  --bek-danger: #b02843; --bek-field: #ffffff; --bek-switch-off: #cbd5de;
+  --bek-danger: #b02843; --bek-field: #ffffff; --bek-switch-off: #f0f4f7;
   color: var(--bek-text); font-size: 15px; line-height: 1.4;
 }
 @media (prefers-color-scheme: dark) {
@@ -45,7 +45,7 @@ pub const UA_CSS: &str = concat!(
     --bek-bg: #0e1826; --bek-surface: #293c51; --bek-border: #384c63;
     --bek-text: #f3f7ff; --bek-muted: #b3c4d9; --bek-accent: #83e8d0;
     --bek-accent-text: #063f39; --bek-accent-wash: #173e41;
-    --bek-danger: #ffabb9; --bek-field: #1a293c; --bek-switch-off: #4a5f78;
+    --bek-danger: #ffabb9; --bek-field: #1a293c; --bek-switch-off: #293c51;
   }
 }
 h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; line-height: 1.2; }
@@ -77,6 +77,7 @@ button:active { border-color: var(--bek-accent); }
 input, textarea {
   padding: 8px 10px; border: 1px solid var(--bek-border); border-radius: 12px;
   background: var(--bek-field); color: var(--bek-text); cursor: text;
+  caret-color: var(--bek-accent);
 }
 /* As in browsers: a search field set to 100% fits, padding and all. */
 input[type=search] { box-sizing: border-box; }
@@ -98,12 +99,14 @@ input[type=checkbox]:checked, input[type=radio]:checked {
   background: var(--bek-accent); border-color: var(--bek-accent);
 }
 /* A switch (`<input type="checkbox" switch>`): its track the box, its knob
-   drawn on it, at the right when it is on. */
+   drawn on it in its colour, at the right when it is on. */
 input[type=checkbox][switch] {
   width: 50px; height: 30px; margin: 0; border: none; border-radius: 15px;
-  background: var(--bek-switch-off);
+  background: var(--bek-switch-off); color: var(--bek-muted);
 }
-input[type=checkbox][switch]:checked { background: var(--bek-accent); }
+input[type=checkbox][switch]:checked {
+  background: var(--bek-accent); color: var(--bek-accent-text);
+}
 input[type=range] { padding: 0; border: none; height: 20px; background: transparent; }
 textarea { min-height: 64px; }
 progress { width: 160px; height: 8px; border-radius: 4px; background: var(--bek-surface); color: var(--bek-accent); }
@@ -169,6 +172,7 @@ keywords!(WhiteSpace {
     Normal = "normal", NoWrap = "nowrap", Pre = "pre", PreWrap = "pre-wrap", PreLine = "pre-line",
 });
 // A word longer than its line: past the line's end, or broken onto the next.
+keywords!(FieldSizing { Fixed = "fixed", Content = "content" });
 keywords!(OverflowWrap { Normal = "normal", BreakWord = "break-word", Anywhere = "anywhere" });
 /// The icon font a text is set in, when it is one: Material Symbols,
 /// outlined or filled, the text's words being the icons' names (`wifi`).
@@ -351,6 +355,8 @@ pub struct Style {
     pub shadow: Option<Shadow>,
     pub text_overflow: TextOverflow,
     pub object_fit: ObjectFit,
+    /// Whether a text area is as tall as its text.
+    pub field_sizing: FieldSizing,
     // Text — inherited.
     pub color: Color,
     pub font_size: f32,
@@ -369,6 +375,8 @@ pub struct Style {
     pub text_decoration: u8,
     pub visibility: Visibility,
     pub cursor: Cursor,
+    /// A field's caret, and faintly what is selected in it; none as its text.
+    pub caret_color: Option<Color>,
     pub list_style: ListStyle,
     pub pointer_events: PointerEvents,
     pub vars: Vars,
@@ -426,6 +434,7 @@ impl Style {
             shadow: None,
             text_overflow: TextOverflow::Clip,
             object_fit: ObjectFit::Fill,
+            field_sizing: FieldSizing::Fixed,
             color: Color::BLACK,
             font_size: 16.0,
             font_weight: 400,
@@ -441,6 +450,7 @@ impl Style {
             text_decoration: 0,
             visibility: Visibility::Visible,
             cursor: Cursor::Auto,
+            caret_color: None,
             list_style: ListStyle::Disc,
             pointer_events: PointerEvents::Auto,
             vars: Arc::new(HashMap::new()),
@@ -472,6 +482,7 @@ impl Style {
         self.text_decoration = p.text_decoration;
         self.visibility = p.visibility;
         self.cursor = p.cursor;
+        self.caret_color = p.caret_color;
         self.list_style = p.list_style;
         self.pointer_events = p.pointer_events;
         self.vars = p.vars.clone();
@@ -492,6 +503,7 @@ impl Style {
         a.opacity = other.opacity;
         a.visibility = other.visibility;
         a.cursor = other.cursor;
+        a.caret_color = other.caret_color;
         a.pointer_events = other.pointer_events;
         a.text_decoration = other.text_decoration;
         a.list_style = other.list_style;
@@ -514,7 +526,9 @@ pub fn default_display(tag: &str) -> Display {
         "span" | "a" | "b" | "strong" | "i" | "em" | "u" | "s" | "del" | "ins" | "strike"
         | "code" | "kbd" | "samp" | "small" | "sub" | "sup" | "mark" | "abbr" | "cite" | "q"
         | "time" | "var" | "label" | "br" => Display::Inline,
-        "button" | "input" | "textarea" | "select" | "img" | "progress" => Display::InlineBlock,
+        "button" | "input" | "textarea" | "select" | "img" | "progress" | "svg" => {
+            Display::InlineBlock
+        }
         "li" => Display::ListItem,
         "head" | "script" | "style" | "template" | "title" | "meta" | "link" | "option"
         | "optgroup" => Display::None,
@@ -1291,6 +1305,10 @@ fn apply(s: &mut Style, parent: &Style, name: &str, value: &[Token], cx: &Ctx) {
             };
             set(&mut s.white_space, ws);
         }
+        "field-sizing" => set(
+            &mut s.field_sizing,
+            kw.as_deref().and_then(FieldSizing::parse),
+        ),
         "overflow-wrap" | "word-wrap" => set(
             &mut s.overflow_wrap,
             kw.as_deref().and_then(OverflowWrap::parse),
@@ -1336,6 +1354,7 @@ fn apply(s: &mut Style, parent: &Style, name: &str, value: &[Token], cx: &Ctx) {
             }
         }
         "visibility" => set(&mut s.visibility, kw.as_deref().and_then(Visibility::parse)),
+        "caret-color" => s.caret_color = values::color(value, s.color),
         "cursor" => {
             // The last word of a fallback list is the keyword.
             let last = css::split_top(value, &Token::Comma)
@@ -1889,6 +1908,7 @@ fn is_inherited(name: &str) -> bool {
             | "letter-spacing"
             | "visibility"
             | "cursor"
+            | "caret-color"
             | "list-style"
             | "list-style-type"
             | "pointer-events"
@@ -1967,12 +1987,14 @@ fn copy_property(s: &mut Style, from: &Style, name: &str) {
         "line-height" => s.line_height = from.line_height,
         "text-align" => s.text_align = from.text_align,
         "white-space" => s.white_space = from.white_space,
+        "field-sizing" => s.field_sizing = from.field_sizing,
         "overflow-wrap" | "word-wrap" => s.overflow_wrap = from.overflow_wrap,
         "text-transform" => s.text_transform = from.text_transform,
         "letter-spacing" => s.letter_spacing = from.letter_spacing,
         "text-decoration" | "text-decoration-line" => s.text_decoration = from.text_decoration,
         "visibility" => s.visibility = from.visibility,
         "cursor" => s.cursor = from.cursor,
+        "caret-color" => s.caret_color = from.caret_color,
         "list-style" | "list-style-type" => s.list_style = from.list_style,
         "pointer-events" => s.pointer_events = from.pointer_events,
         "z-index" => s.z_index = from.z_index,
@@ -2217,6 +2239,9 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
     if style.white_space != base.white_space {
         put("white-space", style.white_space.css().into());
     }
+    if style.field_sizing != base.field_sizing {
+        put("field-sizing", style.field_sizing.css().into());
+    }
     if style.overflow_wrap != base.overflow_wrap {
         put("overflow-wrap", style.overflow_wrap.css().into());
     }
@@ -2251,6 +2276,9 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
     }
     if style.visibility != base.visibility {
         put("visibility", style.visibility.css().into());
+    }
+    if let Some(color) = style.caret_color.filter(|_| style.caret_color != base.caret_color) {
+        put("caret-color", color.css());
     }
     if style.cursor != base.cursor {
         put("cursor", style.cursor.css().into());

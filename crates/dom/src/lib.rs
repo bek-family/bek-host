@@ -25,6 +25,7 @@ pub mod markup;
 pub mod paint;
 pub mod select;
 pub mod style;
+pub mod svg;
 pub mod values;
 
 use css::{Env, Selector, Sheet};
@@ -440,7 +441,9 @@ impl Document {
                 | "selected"
         ) || name.starts_with("data-")
             || name.starts_with("aria-");
-        let stale = if styles_only {
+        let stale = if matches!(name, "value" | "placeholder") {
+            self.stale_of_value(id)
+        } else if styles_only {
             Stale::Style
         } else {
             Stale::Shape
@@ -1311,10 +1314,31 @@ impl Document {
             changed
         })?;
         if changed == Some(true) {
-            self.changed(id, Stale::Style);
+            self.changed(id, self.stale_of_value(id));
             self.dispatch("input", id, text, 0.0, 0.0);
         }
         Ok(())
+    }
+
+    /// Whether the element `id`, of the style `s`, is a text area as tall as
+    /// what it holds.
+    fn grows(&self, id: NodeId, s: &Style) -> bool {
+        let is_area = self.nodes.get(&id).and_then(Node::element);
+        s.field_sizing == style::FieldSizing::Content
+            && is_area.is_some_and(|e| e.tag == "textarea")
+    }
+
+    /// What another value of the field `id` makes stale: its box too, when
+    /// that is as tall as what it holds.
+    fn stale_of_value(&self, id: NodeId) -> Stale {
+        let style = self
+            .styled
+            .as_ref()
+            .and_then(|styled| styled.styles.get(&id));
+        match style {
+            Some(style) if self.grows(id, style) => Stale::Shape,
+            _ => Stale::Style,
+        }
     }
 
     /// The user pressed Enter, or a phone keyboard's action key, in a field.

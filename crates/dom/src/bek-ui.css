@@ -22,7 +22,11 @@
   --bek-amber: #904916; --bek-amber-soft: #ffebcf;
   --bek-danger: #b02843; --bek-danger-soft: #ffe9ed;
   --bek-critical: #b21f3f; --bek-on-critical: #ffffff;
+  /* The first card's ground, and the words on it: in both looks. */
   --bek-hero-start: #006663; --bek-hero-end: #0c3951;
+  --bek-on-hero: #ffffff; --bek-on-hero-muted: #dae6e7;
+  /* What was just done, said at the page's foot. */
+  --bek-toast: #101e31; --bek-on-toast: #ffffff;
   /* What is on or chosen, bright: mint, the same in dark; and on it. */
   --bek-active: #85ebd1; --bek-on-active: #063f39;
   /* The tiles' colors. */
@@ -45,6 +49,7 @@
     --bek-iris: #d6c1ff; --bek-iris-soft: #392e54;
     --bek-amber: #ffd096; --bek-amber-soft: #493628;
     --bek-danger: #ffabb9; --bek-danger-soft: #482a39;
+    --bek-toast: #2b3b50;
     --bek-critical: #ff99ae; --bek-on-critical: #540a1c;
     --bek-wash-with: #1a293c; --bek-wash: 24%;
     --bek-glyph-with: #ffffff; --bek-glyph: 55%;
@@ -101,6 +106,15 @@ x-row {
 }
 x-row:first-child { border-top: none; }
 x-row.link { cursor: pointer; }
+/* One with something at its start: its words and its end are in an x-line,
+   which has the hairline, from where the words begin. */
+x-row.led { min-height: 0; padding: 0; border-top: none; }
+x-line {
+  display: flex; flex: 1; flex-direction: row; align-items: center; gap: 12px;
+  min-width: 0; min-height: 63px; padding: 6px 0; box-sizing: border-box;
+  border-top: 1px solid var(--bek-hairline);
+}
+x-row:first-child > x-line { border-top: none; }
 
 /* An icon, by its name in Material Symbols. */
 x-icon {
@@ -108,6 +122,7 @@ x-icon {
   line-height: 1; color: inherit;
 }
 x-icon.outlined { font-family: icons; }
+x-icon.filled { font-family: icons-filled; }
 
 /* An icon in its colour on a wash of it: the colour is --tint, a token or
    any; .solid has it white on the colour itself. */
@@ -127,8 +142,15 @@ x-text small { font-size: 13px; font-weight: 500; color: var(--bek-on-card-muted
 
 /* What a row says at its end, muted; and the chevron of one that opens
    (<x-icon class="chevron">chevron_right</x-icon>). */
-x-value { font-size: 13px; font-weight: 500; color: var(--bek-on-card-muted); white-space: nowrap; }
+x-value {
+  font-size: 13px; font-weight: 500; color: var(--bek-on-card-muted);
+  white-space: nowrap;
+}
 x-icon.chevron { font-family: icons; font-size: 22px; color: var(--bek-on-card-muted); }
+/* A value and the chevron that says it opens; and the mark of the one chosen
+   of a few rows. */
+x-end { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+x-icon.chosen { font-family: icons; color: var(--bek-accent); }
 
 /* A card of the app's own content. */
 x-card {
@@ -138,13 +160,25 @@ x-card {
 }
 
 /* Buttons by their weight: filled, tonal, outlined, text. */
-button.filled { background: var(--bek-accent); color: var(--bek-accent-text); border-color: var(--bek-accent); }
+button.filled {
+  background: var(--bek-accent); color: var(--bek-accent-text);
+  border-color: var(--bek-accent);
+}
 button.tonal { background: var(--bek-tint); color: var(--bek-accent); border-color: transparent; }
 button.outlined { background: transparent; color: var(--bek-accent); border-color: var(--bek-border); }
 button.text { background: transparent; color: var(--bek-accent); border-color: transparent; }
-button.filled, button.tonal, button.outlined, button.text {
+/* What cannot be undone; and the way out beside it, on a sheet. */
+button.critical {
+  background: var(--bek-critical); color: var(--bek-on-critical); border-color: transparent;
+}
+button.quiet { background: var(--bek-recess); color: var(--bek-on-card); border-color: transparent; }
+button.filled, button.tonal, button.outlined, button.text, button.critical, button.quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 54px; padding: 0 22px; border-radius: 18px; font-size: 15px; font-weight: 700;
 }
+/* One with an icon before its words. */
+button.iconed { display: flex; align-items: center; justify-content: center; gap: 10px; }
+button.iconed x-icon { font-family: icons; font-size: 22px; }
 /* A small one, at a row's end. */
 button.small { min-height: 40px; padding: 0 14px; border-radius: 13px; font-size: 14px; }
 
@@ -163,12 +197,28 @@ x-app-bar > x-icon {
 }
 x-app-bar > x-icon:active { background: var(--bek-hairline); }
 x-app-bar > span { flex: 1; font-size: 27px; font-weight: 700; }
+/* An action said in words there: on a card too, unless it is filled. */
+x-app-bar > button.filled, x-app-bar > button.tonal, x-app-bar > button.outlined {
+  flex-shrink: 0; height: 48px; min-height: 0; margin-left: auto; padding: 0 18px;
+  font-size: 14px;
+}
+x-app-bar > button.outlined {
+  border-color: var(--bek-edge); background: var(--bek-card);
+  box-shadow: 0 2px 8px var(--bek-lift);
+}
 
 /* A section's heading, over its card. */
 x-caption {
   display: block; margin: 10px 0 12px; font-size: 18px; font-weight: 700;
   color: var(--bek-on-card);
 }
+
+/* One with something at its end: how many there are, or a button. */
+x-caption.ended { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+x-caption.ended > span { flex: 1; }
+x-caption.ended > strong { font-size: 13px; font-weight: 700; color: var(--bek-accent); }
+x-caption.ended > small { font-size: 13px; font-weight: 500; color: var(--bek-on-card-muted); }
+x-caption.ended > button.text.small { padding: 0; font-weight: 700; }
 
 /* A thin line between things. */
 x-divider { display: block; height: 1px; background: var(--bek-hairline); }
@@ -186,18 +236,35 @@ x-chip.selected {
 }
 x-chip x-icon { font-size: 18px; }
 
-/* Tabs: one of a few pages, on a card; .selected is the one shown, filled
-   with the accent. */
+/* Chips in one line, scrolled sideways to the page's edges. */
+x-chips.strip {
+  flex-wrap: nowrap; gap: 10px; margin: 0 -24px 16px; padding: 0 24px; overflow-x: auto;
+}
+x-chips.strip x-chip {
+  flex-shrink: 0; justify-content: center; height: 44px; padding: 0 16px;
+  border-color: var(--bek-edge); border-radius: 16px; font-weight: 600;
+}
+/* How many there are of what a chip names. */
+x-chip small {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: var(--bek-tint); color: var(--bek-accent); font-size: 12px; font-weight: 700;
+}
+x-chip.selected small { background: var(--bek-accent-text); color: var(--bek-accent); }
+
+/* Tabs: one of a few pages, on a card; .selected is the one shown, on a
+   wash of the accent. */
 x-tabs {
   display: flex; flex-direction: row; gap: 4px; padding: 4px; margin-bottom: 14px;
-  border-radius: 16px; background: var(--bek-card); box-shadow: 0 2px 10px var(--bek-lift);
+  border: 1px solid var(--bek-edge); border-radius: 20px;
+  background: var(--bek-card); box-shadow: 0 2px 10px var(--bek-lift);
 }
 x-tab {
   display: flex; flex: 1; align-items: center; justify-content: center;
-  height: 38px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  height: 44px; border-radius: 15px; font-size: 14px; font-weight: 600;
   color: var(--bek-on-card-muted); cursor: pointer;
 }
-x-tab.selected { background: var(--bek-accent); color: var(--bek-accent-text); }
+x-tab.selected { background: var(--bek-tint); color: var(--bek-accent); font-weight: 700; }
 
 /* A field with its label over it. */
 x-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
@@ -208,19 +275,27 @@ x-field input, x-field textarea {
   background: var(--bek-card); color: var(--bek-on-card); font-size: 16px;
 }
 
-/* A search bar: a field set into the page, with its magnifier. */
+/* A search bar: a field on a card of its own, with its magnifier and, once
+   something is typed, the button that empties it (.clear); ringed in the
+   accent while it is typed in. */
 x-search {
   display: flex; flex-direction: row; align-items: center; gap: 10px;
-  height: 48px; padding: 0 14px; margin-bottom: 16px; border-radius: 14px;
-  box-sizing: border-box; border: 1px solid var(--bek-hairline);
-  background: var(--bek-recess); color: var(--bek-on-card-muted);
+  height: 48px; padding: 0 14px; margin-bottom: 16px; border-radius: 18px;
+  box-sizing: border-box; border: 1px solid var(--bek-edge);
+  background: var(--bek-card); color: var(--bek-on-card-muted);
+  box-shadow: 0 2px 8px var(--bek-lift);
 }
+x-search:focus-within { padding: 0 13px; border: 2px solid var(--bek-accent); }
 x-search x-icon { font-family: icons; font-size: 22px; }
+x-search x-icon.clear {
+  display: flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: 10px; background: var(--bek-recess); font-size: 18px; cursor: pointer;
+}
 x-search input {
   flex: 1; min-width: 0; padding: 0; border: none; background: transparent;
-  color: var(--bek-on-card); font-size: 16px;
+  color: var(--bek-on-card); font-size: 16px; font-weight: 500;
 }
-/* The pill is the field: its input takes no ring of its own. */
+/* The bar is the field: its input takes no ring of its own. */
 x-search input:focus { box-shadow: none; }
 
 /* A dialog over the page, the page dimmed under it; [hidden] while shut. */
@@ -237,32 +312,86 @@ x-dialog h2 { margin: 0 0 12px; font-size: 22px; font-weight: 600; }
 x-dialog p { margin: 0 0 20px; color: var(--bek-on-card-muted); }
 
 /* A dialog's buttons, at its right foot; a sheet's too. */
-x-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }
+x-actions {
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px;
+}
 
-/* A sheet from the bottom of the page, over it; [hidden] while shut. */
+/* What is over the whole page, its actions and its pages' bar too: the page
+   dimmed (x-veil, a tap on which shuts what is over it), and a sheet. */
+x-over { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 89; }
+x-veil {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 89;
+  background: #101e3186;
+}
+
+/* A sheet over the page's foot, a little in from its edges, no higher than
+   the page: what is too long for it scrolls in it. */
 x-sheet {
-  position: fixed; right: 8px; bottom: 0; left: 8px; z-index: 90;
-  display: flex; flex-direction: column; gap: 4px; padding: 10px 20px 28px;
-  border-radius: 32px 32px 0 0; background: var(--bek-card);
-  box-shadow: 0 -4px 24px #00000033;
+  position: fixed; right: 8px; bottom: 8px; left: 8px; z-index: 90;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 16px 20px;
+  border-radius: 32px; background: var(--bek-card); box-shadow: 0 -4px 24px #00000033;
 }
 x-handle {
-  display: block; width: 36px; height: 4px; margin: 0 auto 12px;
-  border-radius: 2px; background: var(--bek-on-card-muted);
+  display: block; width: 40px; height: 5px; margin: 0 auto 12px;
+  border-radius: 3px; background: var(--bek-hairline);
 }
-/* The row under a sheet's handle is its first: no hairline over it. */
-x-handle + x-row { border-top: none; }
+/* A sheet's title, with the button that shuts it. */
+x-sheet > x-app-bar { margin: 0 0 14px; }
+x-sheet > x-app-bar > span { font-size: 22px; }
+x-sheet > x-app-bar > x-icon {
+  width: 44px; height: 44px; border: none; border-radius: 15px;
+  background: var(--bek-recess); box-shadow: none;
+}
+/* Rows grouped on a sheet are set into it, on no card of their own. */
+x-sheet x-section {
+  --bek-hairline: color-mix(in srgb, var(--bek-on-card-muted) 16%, var(--bek-recess));
+  border: none; border-radius: 20px; background: var(--bek-recess); box-shadow: none;
+}
+
+/* A sheet that asks about one person or thing before it is done: their
+   picture, what will be done marked on it (x-mark), what is asked, what
+   comes of it, and the buttons, the full width, the one that does it
+   first. */
+x-ask { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding-top: 6px; }
+x-ask > x-avatar { align-self: center; position: relative; margin-bottom: 6px; }
+x-ask > b { font-size: 22px; font-weight: 700; text-align: center; }
+x-ask > p {
+  margin: -4px 0 8px; font-size: 14px; font-weight: 500; text-align: center;
+  color: var(--bek-on-card-muted);
+}
+x-ask > x-note { margin-bottom: 10px; }
+x-mark {
+  position: absolute; right: -10px; bottom: -10px;
+  display: flex; align-items: center; justify-content: center;
+  box-sizing: border-box; width: 42px; height: 42px;
+  border: 3px solid var(--bek-card); border-radius: 15px;
+  background: var(--bek-critical); color: var(--bek-on-critical);
+}
+x-mark x-icon { font-family: icons; font-size: 20px; }
+
+/* The row under a sheet's handle or its title is its first: no hairline over
+   it. */
+x-handle + x-row, x-handle + x-row > x-line { border-top: none; }
+x-sheet > x-app-bar + x-row, x-sheet > x-app-bar + x-row > x-line { border-top: none; }
 
 /* A short message at the foot of the page, for a while. */
 x-snackbar {
-  position: fixed; right: 16px; bottom: 24px; left: 16px; z-index: 110;
+  position: fixed; right: 24px; bottom: 24px; left: 24px; z-index: 110;
   display: flex; flex-direction: row; align-items: center; gap: 12px;
-  min-height: 48px; padding: 0 8px 0 16px; border-radius: 12px;
-  background: #313033; color: #f4eff4; font-size: 14px;
-  box-shadow: 0 4px 16px #0000004d;
+  min-height: 52px; padding: 8px 10px 8px 18px; box-sizing: border-box; border-radius: 18px;
+  background: var(--bek-toast); color: var(--bek-on-toast); font-size: 14px; font-weight: 500;
+  box-shadow: 0 8px 24px #0000002e;
 }
 x-snackbar span { flex: 1; }
-x-snackbar button.text { color: #d0bcff; }
+x-snackbar button.text { color: var(--bek-active); font-weight: 700; }
+
+/* The page's main action, or two, wide at its foot over what scrolls. */
+x-foot {
+  position: fixed; right: 0; bottom: 0; left: 0; z-index: 70;
+  display: flex; flex-direction: row; gap: 10px; padding: 12px 24px 16px;
+  background: linear-gradient(180deg, transparent, var(--bek-ground) 30%);
+}
+x-foot > button { flex: 1; }
 
 /* The page's main action, round, at its bottom right. */
 x-fab {
@@ -304,16 +433,235 @@ x-badge {
 x-avatar {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: 40px; height: 40px; border-radius: 20px;
-  background: color-mix(in srgb, var(--tint, var(--bek-teal)) var(--bek-wash), var(--bek-wash-with));
+  background: color-mix(
+    in srgb, var(--tint, var(--bek-teal)) var(--bek-wash), var(--bek-wash-with)
+  );
   color: color-mix(in srgb, var(--tint, var(--bek-teal)) var(--bek-glyph), var(--bek-glyph-with));
   font-size: 16px; font-weight: 600;
 }
+/* One's own picture in it, clipped round; and larger, over a page of them. */
+x-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+x-avatar.large { width: 88px; height: 88px; border-radius: 44px; font-size: 32px; }
 @media (prefers-color-scheme: dark) {
   x-avatar {
     background: color-mix(in srgb, var(--tint, var(--bek-teal)) 45%, #ffffff);
     color: var(--bek-ground);
   }
 }
+
+/* In the design's soft colours, in both looks. */
+x-avatar.mint { background: var(--bek-tint); color: var(--bek-accent); }
+x-avatar.sky { background: var(--bek-sky-soft); color: var(--bek-sky); }
+x-avatar.iris { background: var(--bek-iris-soft); color: var(--bek-iris); }
+x-avatar.amber { background: var(--bek-amber-soft); color: var(--bek-amber); }
+x-avatar.danger { background: var(--bek-danger-soft); color: var(--bek-danger); }
+
+/* A person's row: their picture as large as --face says. */
+x-row.person { gap: 12px; }
+x-row.person > x-avatar {
+  width: var(--face, 42px); height: var(--face, 42px); border-radius: 50%;
+}
+
+/* Whose a page is: their picture, large, over their name, and who they are. */
+x-profile {
+  display: flex; flex-direction: column; align-items: center; margin: 8px 0 18px;
+  text-align: center;
+}
+x-profile > b { margin-top: 12px; font-size: 24px; font-weight: 700; line-height: 32px; }
+x-profile > small { font-size: 14px; font-weight: 500; color: var(--bek-on-card-muted); }
+
+/* A few people side by side, each their picture over their name: those one
+   turns to most. More than four are scrolled sideways. */
+x-faces {
+  display: flex; flex-direction: row; margin: 0 -24px 14px; padding: 0 24px;
+  overflow-x: auto;
+}
+x-face {
+  display: flex; flex: 0 0 25%; flex-direction: column; align-items: center;
+  gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+x-face > x-avatar { width: 64px; height: 64px; border-radius: 32px; font-size: 24px; }
+x-face > span {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* A tile in a soft colour of the design's, rather than of its --tint. */
+x-tile.mint { background: var(--bek-tint); color: var(--bek-accent); }
+x-tile.sky { background: var(--bek-sky-soft); color: var(--bek-sky); }
+x-tile.iris { background: var(--bek-iris-soft); color: var(--bek-iris); }
+x-tile.amber { background: var(--bek-amber-soft); color: var(--bek-amber); }
+x-tile.danger { background: var(--bek-danger-soft); color: var(--bek-danger); }
+x-tile.mint x-icon, x-tile.sky x-icon, x-tile.iris x-icon, x-tile.amber x-icon,
+x-tile.danger x-icon { font-family: icons; }
+x-tile x-icon.filled { font-family: icons-filled; }
+
+/* What a row or a card does, a soft button of an icon at its end. */
+x-act {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 15px; cursor: pointer;
+  background: var(--bek-tint); color: var(--bek-accent);
+}
+x-act x-icon { font-size: 20px; }
+x-act.danger { background: var(--bek-danger-soft); color: var(--bek-danger); }
+/* The page's main one, filled; one that only turns or takes away, plain. */
+x-act.filled, x-app-bar > x-icon.filled {
+  border-color: transparent; background: var(--bek-accent); color: var(--bek-accent-text);
+}
+x-act.plain { background: var(--bek-recess); color: var(--bek-on-card); }
+
+/* A few things to do, side by side: each a card, its icon over its words. */
+x-acts { display: flex; flex-direction: row; gap: 10px; margin-bottom: 14px; }
+x-acts > * {
+  display: flex; flex: 1; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; min-width: 0; min-height: 72px; padding: 8px 4px;
+  box-sizing: border-box; border: 1px solid var(--bek-edge); border-radius: 20px;
+  background: var(--bek-card); box-shadow: 0 2px 10px var(--bek-lift);
+  font-size: 12px; font-weight: 600; color: var(--bek-on-card); cursor: pointer;
+}
+x-acts x-icon { font-family: icons; font-size: 22px; color: var(--bek-accent); }
+x-acts x-icon.filled { font-family: icons-filled; }
+x-acts > .danger, x-acts > .danger x-icon { color: var(--bek-danger); }
+
+/* A sentence to know, with its icon, on a soft ground. */
+x-note {
+  display: flex; flex-direction: row; align-items: center; gap: 12px;
+  margin-bottom: 14px; padding: 14px 16px; border-radius: 18px;
+  background: var(--bek-tint); color: var(--bek-on-card); font-size: 13px; font-weight: 500;
+}
+x-note > span { flex: 1; min-width: 0; }
+x-note x-icon { flex-shrink: 0; font-size: 20px; color: var(--bek-accent); }
+x-note.sky { background: var(--bek-sky-soft); }
+x-note.sky x-icon { color: var(--bek-sky); }
+x-note.warn { background: var(--bek-amber-soft); }
+x-note.warn x-icon { color: var(--bek-amber); }
+x-note.danger { background: var(--bek-danger-soft); }
+x-note.danger x-icon { color: var(--bek-danger); }
+
+/* A warning about someone or something, on a card of its own: what it is,
+   why, and what one can do about it. */
+x-alert {
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding: 16px;
+  border-radius: 24px; background: var(--bek-danger-soft); color: var(--bek-on-card);
+}
+x-alert > b {
+  display: flex; flex-direction: row; align-items: center; gap: 10px;
+  font-size: 15px; font-weight: 700; color: var(--bek-danger);
+}
+x-alert > b x-icon { font-size: 22px; }
+x-alert > p { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; }
+x-alert > x-hbox { flex-wrap: nowrap; gap: 10px; margin: 4px 0 0; }
+x-alert button.critical, x-alert button.quiet {
+  flex: 1; min-height: 44px; padding: 0 10px; border-radius: 15px; font-size: 13px;
+}
+x-alert button.quiet { flex-grow: 2; background: var(--bek-card); }
+
+/* A few words that mark something: soft, in a colour of the design's. */
+x-tag {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 10px;
+  border-radius: 9px; background: var(--bek-tint); color: var(--bek-accent);
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+x-tag.sky { background: var(--bek-sky-soft); color: var(--bek-sky); }
+x-tag.iris { background: var(--bek-iris-soft); color: var(--bek-iris); }
+x-tag.amber { background: var(--bek-amber-soft); color: var(--bek-amber); }
+x-tag.danger { background: var(--bek-danger-soft); color: var(--bek-danger); }
+/* One that stands by itself, over a page's title. */
+x-tag.large {
+  align-self: flex-start; height: 30px; padding: 0 11px; border-radius: 10px; font-size: 13px;
+}
+
+/* A page's first card, deep blue to green in both looks, white on it: what
+   matters most now. */
+x-hero {
+  display: flex; flex-direction: row; align-items: center; gap: 16px;
+  margin-bottom: 14px; padding: 20px; border-radius: 24px; color: var(--bek-on-hero);
+  background: linear-gradient(160deg, var(--bek-hero-end), var(--bek-hero-start));
+}
+
+/* A value turned by a finger: three or five of it, the chosen one in the
+   middle, larger. Wheels stand side by side in x-wheels, whose wash marks
+   the chosen row across them. */
+x-wheels {
+  position: relative; display: flex; flex-direction: row; align-items: center;
+  justify-content: center;
+}
+x-wheels > x-band {
+  position: absolute; right: 10px; left: 10px; height: 60px; border-radius: 16px;
+  background: var(--bek-tint);
+}
+x-wheel {
+  position: relative; display: flex; flex: 1; flex-direction: column;
+  align-items: center; cursor: pointer;
+}
+x-wheel > span {
+  display: flex; align-items: center; justify-content: center; width: 100%;
+  height: 46px; font-size: 25px; font-weight: 600; color: var(--bek-on-card-muted);
+}
+x-wheel > span.far { height: 34px; font-size: 19px; font-weight: 500; opacity: 0.6; }
+x-wheel > b {
+  display: flex; align-items: center; justify-content: center; width: 100%;
+  height: 60px; font-size: 36px; font-weight: 700; color: var(--bek-accent);
+}
+x-wheels > i {
+  position: relative; font-style: normal; font-size: 32px; font-weight: 700;
+  color: var(--bek-accent);
+}
+
+/* Days to pick from: a month's, week by week, under its weekdays' names, a
+   few dots under a day for what is on it; and a week's in a strip, each day
+   under its own. .picked is the one chosen, .beside one of another month. */
+x-month { display: block; }
+x-weekdays, x-days { display: grid; grid-template-columns: repeat(7, 1fr); }
+x-weekdays > span {
+  padding-bottom: 6px; text-align: center; font-size: 13px; font-weight: 500;
+  color: var(--bek-on-card-muted);
+}
+x-day { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+x-days > x-day {
+  justify-self: center; position: relative; width: 42px; height: 42px; margin: 2px 0;
+  border-radius: 14px; cursor: pointer;
+}
+x-day > b { font-size: 15px; font-weight: 600; }
+x-day.weekend > b { color: var(--bek-on-card-muted); }
+x-day.beside > b { opacity: 0.45; color: var(--bek-on-card-muted); font-weight: 500; }
+x-day.today > b { color: var(--bek-accent); font-weight: 700; }
+x-dots {
+  position: absolute; right: 0; bottom: 5px; left: 0;
+  display: flex; flex-direction: row; justify-content: center; gap: 3px;
+}
+x-dots > i {
+  display: block; width: 4px; height: 4px; border-radius: 2px; background: var(--bek-accent);
+}
+x-dots > .sky { background: var(--bek-sky); }
+x-dots > .iris { background: var(--bek-iris); }
+x-dots > .amber { background: var(--bek-amber); }
+x-dots > .danger { background: var(--bek-danger); }
+x-week { display: flex; flex-direction: row; }
+x-week > x-day { flex: 1; gap: 2px; height: 58px; border-radius: 18px; cursor: pointer; }
+x-week > x-day > span { font-size: 13px; font-weight: 500; color: var(--bek-on-card-muted); }
+x-week > x-day > b { font-size: 16px; font-weight: 700; }
+x-week > x-day.weekend > b { font-weight: 600; }
+x-day.picked { background: var(--bek-accent); }
+x-days > x-day.picked > b, x-week > x-day.picked > b, x-week > x-day.picked > span {
+  opacity: 1; color: var(--bek-accent-text); font-weight: 700;
+}
+x-day.picked > x-dots > i { background: var(--bek-accent-text); }
+/* What the days under it are of, and the buttons that turn them. */
+x-turning {
+  display: flex; flex-direction: row; align-items: center; gap: 8px; margin-bottom: 12px;
+}
+x-turning > b { flex: 1; font-size: 15px; font-weight: 700; }
+x-sheet > x-month { padding-bottom: 12px; }
+x-sheet > x-wheels { padding: 6px 60px 14px; }
+
+/* Whether something is done, a box at its row's start: .on when it is. */
+x-check {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 26px; height: 26px; box-sizing: border-box; border-radius: 8px;
+  border: 2px solid var(--bek-on-card-muted);
+}
+x-check.on { border: none; background: var(--bek-accent); }
+x-check x-icon { font-size: 18px; color: var(--bek-accent-text); }
 
 /* Nothing to show yet: a large icon, what it is, and what to do. */
 x-empty {
