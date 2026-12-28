@@ -367,6 +367,7 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
                         node,
                     }],
                     align: Align::Left,
+                    boxes: Vec::new(),
                     wrap: false,
                     breaks: false,
                     line_height: font.line,
