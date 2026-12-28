@@ -7,7 +7,7 @@
 //! opacity multiplies down the tree, which control sits where. A renderer
 //! (`gui.rs`) turns each `Item` into its own shapes and widgets.
 
-use super::layout::{Content, Font, Fonts, Layout, Paragraph, Rect};
+use super::layout::{Approx, Content, Font, Fonts, Layout, Paragraph, Rect};
 use super::style::{self as st, BorderStyle, Gradient, Shadow, Style};
 use super::svg::{self, Shape};
 use super::values::{self, Color};
@@ -790,8 +790,10 @@ fn hit_box(
     }
 }
 
-/// The scroll containers under `(x, y)`, innermost first: one shown there,
-/// wherever the boxes around it are.
+/// The scroll containers that what is under `(x, y)` is in, innermost first,
+/// as far out as what is fixed there: a list is not scrolled by a finger on
+/// a sheet or a bar that lies over it. Over nothing that takes a pointer,
+/// every one shown there.
 pub fn scrollers_at(
     doc: &Document,
     styles: &NodeMap<Style>,
@@ -800,10 +802,27 @@ pub fn scrollers_at(
     y: f32,
 ) -> Vec<NodeId> {
     let areas = scroll_areas(doc, styles, layout).into_iter().rev();
-    areas
+    let there: Vec<NodeId> = areas
         .filter(|(_, shown)| shown.contains(x, y))
         .map(|(id, _)| id)
-        .collect()
+        .collect();
+    // Which word it is does not matter here, so any fonts do.
+    let Some(top) = hit(doc, styles, layout, &Approx, x, y).filter(|_| !there.is_empty()) else {
+        return there;
+    };
+    let fixed = |id: NodeId| {
+        let style = styles.get(&id);
+        style.is_some_and(|s| s.position == st::Position::Fixed)
+    };
+    let mut around = Vec::new();
+    let mut at = Some(top);
+    while let Some(id) = at {
+        if there.contains(&id) {
+            around.push(id);
+        }
+        at = doc.parent(id).filter(|_| !fixed(id));
+    }
+    around
 }
 
 /// Every scroll container, with the part of its padding box that shows.

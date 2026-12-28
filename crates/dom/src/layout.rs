@@ -520,7 +520,7 @@ pub fn layout(
             Placed {
                 content: b.content.clone(),
                 rect: rects[i],
-                border: [l.border.top, l.border.right, l.border.bottom, l.border.left].map(finite),
+                border: border_of(&b.content, styles).map(finite),
                 padding: [
                     l.padding.top,
                     l.padding.right,
@@ -552,6 +552,16 @@ pub fn layout(
         by_text,
         width: w,
         height: h,
+    }
+}
+
+/// How wide the sides of an element's border are, as its style says: what
+/// taffy rounded with the box may be a pixel on one side and two on another
+/// of a border of 1.5px, which is then no ring.
+fn border_of(content: &Content, styles: &NodeMap<Style>) -> [f32; 4] {
+    match content {
+        Content::Element(id) => styles.get(id).map_or([0.0; 4], |s| s.border_width),
+        _ => [0.0; 4],
     }
 }
 
