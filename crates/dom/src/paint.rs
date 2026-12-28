@@ -7,10 +7,10 @@
 //! opacity multiplies down the tree, which control sits where. A renderer
 //! (`gui.rs`) turns each `Item` into its own shapes and widgets.
 
-use super::layout::{Approx, Content, Font, Fonts, Layout, Paragraph, Rect};
+use super::layout::{Approx, Content, Font, Fonts, InlineBox, Layout, Paragraph, Rect};
 use super::style::{self as st, BorderStyle, Gradient, Shadow, Style};
 use super::svg::{self, Shape};
-use super::values::{self, Color};
+use super::values::{self, Color, Length};
 use super::{Document, Kind, NodeId, NodeMap, ROOT};
 
 /// One thing to draw.
@@ -642,11 +642,32 @@ fn recoloured(doc: &Document, styles: &NodeMap<Style>, p: &Paragraph) -> Paragra
         };
         if let Some(s) = element.and_then(|e| styles.get(&e)) {
             r.font.color = s.color;
-            r.font.decoration = s.text_decoration;
+            // A line under text, or through it, is not drawn on past it.
+            r.font.decoration = if r.is_room() { 0 } else { s.text_decoration };
         }
         r.font.background = inline_background(doc, styles, element);
     }
+    p.boxes.retain_mut(|b| dressed(doc, styles, b));
     p
+}
+
+/// An inline element's box given its looks as they are now. Whether there is
+/// anything of it to paint.
+fn dressed(doc: &Document, styles: &NodeMap<Style>, b: &mut InlineBox) -> bool {
+    let Some(s) = styles.get(&b.node) else {
+        return false;
+    };
+    if s.background.is_transparent() || !flows_inline(doc, styles, b.node, s) {
+        return false;
+    }
+    // A share is of the box, whose lines are not known here: about as high
+    // as its letters are.
+    let px = |l: Length| l.resolve(s.font_size).unwrap_or(0.0).max(0.0);
+    b.background = s.background;
+    b.radius = s.radius.map(px);
+    let around = |side: usize| s.padding[side].resolve(0.0).unwrap_or(0.0).max(0.0);
+    (b.over, b.under) = (around(0), around(2));
+    true
 }
 
 /// The background behind a run: the nearest inline element around it that
@@ -699,6 +720,9 @@ fn faded(p: &Paragraph, opacity: f32) -> Paragraph {
     for r in &mut p.runs {
         r.font.color = r.font.color.faded(opacity);
         r.font.background = r.font.background.faded(opacity);
+    }
+    for b in &mut p.boxes {
+        b.background = b.background.faded(opacity);
     }
     p
 }

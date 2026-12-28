@@ -179,8 +179,10 @@ element answers.
 - What a sheet cannot say is skipped and logged (`css: skipped …`).
 
 Text inside a paragraph flows as one block: an inline element (`span`, `b`,
-`a`, `mark`) gives its text a look and a background, not a box of its own. No transforms, transitions,
-animations, web fonts or `<canvas>` yet.
+`a`, `mark`, `code`) gives its text a look, and a background behind it on
+every line it takes, with its padding and its `border-radius` where it begins
+and ends; it has no box of its own (no border, no size). No transforms,
+transitions, animations, web fonts or `<canvas>` yet.
 
 **The shell's colours** are variables every element can use, and they follow
 the system's light or dark theme — an app that uses them does too:

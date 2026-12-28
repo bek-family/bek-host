@@ -22,7 +22,7 @@ use std::cell::Cell;
 use taffy as tf;
 use tf::{CacheTree, LayoutPartialTree, TraversePartialTree};
 
-use super::style::{self as st, Display, Style, WhiteSpace};
+use super::style::{self as st, Display, IconFont, Style, WhiteSpace};
 use super::values::{Color, Length};
 use super::{Document, Kind, NodeId, NodeMap, ROOT};
 
@@ -78,6 +78,57 @@ pub struct Run {
     pub node: NodeId,
 }
 
+/// The text of a run that is only room: an inline element's padding at its
+/// side, as wide as the letter spacing after one letter as small as can be.
+const ROOM: &str = "\u{A0}";
+const ROOM_SIZE: f32 = 1.0;
+/// How wide that letter is itself, about, in most fonts.
+const ROOM_LETTER: f32 = 0.25;
+
+impl Run {
+    /// Room `width` wide at the side of the inline element `node`: no line
+    /// is wrapped between it and the text beside it.
+    fn room(width: f32, beside: Font, node: NodeId) -> Run {
+        Run {
+            text: ROOM.into(),
+            font: Font {
+                size: ROOM_SIZE,
+                icons: IconFont::None,
+                decoration: 0,
+                letter_spacing: width - ROOM_LETTER,
+                ..beside
+            },
+            node,
+        }
+    }
+
+    /// Whether it is only room, and no text.
+    pub fn is_room(&self) -> bool {
+        self.text == ROOM && self.font.size == ROOM_SIZE
+    }
+}
+
+/// An inline element among a paragraph's runs, to be painted behind them on
+/// every line they take: laid out with none of its looks, which painting
+/// gives it as they then are.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InlineBox {
+    pub node: NodeId,
+    /// Its runs, by their place among the paragraph's.
+    pub runs: std::ops::Range<usize>,
+    /// Whether it begins, and ends, with these: it may go on in the text on
+    /// the other side of a box that is in it.
+    pub begins: bool,
+    pub ends: bool,
+    /// Its own font, whose letters it is as high as.
+    pub font: Font,
+    pub background: Color,
+    pub radius: [f32; 4],
+    /// Its padding over and under the text, which takes no room of the line.
+    pub over: f32,
+    pub under: f32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Align {
     Left,
@@ -89,6 +140,8 @@ pub enum Align {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Paragraph {
     pub runs: Vec<Run>,
+    /// The inline elements the runs are of, the outer before those in it.
+    pub boxes: Vec<InlineBox>,
     pub align: Align,
     pub wrap: bool,
     /// A word longer than a line is broken onto the next, rather than past
@@ -102,7 +155,8 @@ pub struct Paragraph {
 
 impl Paragraph {
     pub fn text(&self) -> String {
-        self.runs.iter().map(|r| r.text.as_str()).collect()
+        let said = self.runs.iter().filter(|r| !r.is_room());
+        said.map(|r| r.text.as_str()).collect()
     }
 }
 
@@ -436,6 +490,22 @@ enum Piece {
         node: NodeId,
     },
     Atomic(NodeId),
+    /// An inline element begins here, or goes on here from the other side of
+    /// a box in it, or ends here, with room `room` wide.
+    Open(Open),
+    GoesOn(Open),
+    Close {
+        room: f32,
+    },
+}
+
+/// An inline element that begins: its own font, and how much room is at its
+/// side.
+#[derive(Clone, Copy)]
+struct Open {
+    node: NodeId,
+    font: Font,
+    room: f32,
 }
 
 /// Lay out `doc` on a page `width` × `height`, with `styles` computed for it.
@@ -721,7 +791,9 @@ impl Tree<'_> {
             match item {
                 Item::Inline(p) => run.push(p),
                 Item::Block(b) => {
-                    self.flush(doc, styles, images, std::mem::take(&mut run), s, &mut out);
+                    let on = go_on(&run);
+                    let before = std::mem::replace(&mut run, on);
+                    self.flush(doc, styles, images, before, s, &mut out);
                     let bs = &styles[&b];
                     out.push(self.element(doc, styles, images, b, bs, false));
                 }
@@ -769,9 +841,9 @@ impl Tree<'_> {
         for p in run {
             match p {
                 Piece::Atomic(a) => {
-                    if let Some(b) =
-                        self.paragraph_box(std::mem::take(&mut segment), s, first, false)
-                    {
+                    let on = go_on(&segment);
+                    let before = std::mem::replace(&mut segment, on);
+                    if let Some(b) = self.paragraph_box(before, s, first, false) {
                         children.push(b);
                     }
                     first = false;
@@ -1276,6 +1348,7 @@ fn text_within(id: NodeId, e: &super::Element, s: &Style) -> Paragraph {
             font,
             node: id,
         }],
+        boxes: Vec::new(),
         align: Align::Left,
         wrap: true,
         breaks: true,
@@ -1325,9 +1398,18 @@ fn classify(
                     node: id,
                 })),
                 Display::Inline if !is_leaf_control(e) => {
+                    let side = |l: Length| l.resolve(0.0).unwrap_or(0.0).max(0.0);
+                    let open = Open {
+                        node: id,
+                        font: Font::of(s),
+                        room: side(s.padding[3]),
+                    };
+                    out.push(Item::Inline(Piece::Open(open)));
                     for &c in &doc.nodes[&id].children {
                         classify(doc, styles, c, s, out);
                     }
+                    let room = side(s.padding[1]);
+                    out.push(Item::Inline(Piece::Close { room }));
                 }
                 Display::Inline
                 | Display::InlineBlock
@@ -1343,11 +1425,37 @@ fn classify(
 /// `white-space` says, and text transformed — or `None` if nothing is left.
 fn paragraph(pieces: Vec<Piece>, container: &Style, first: bool, last: bool) -> Option<Paragraph> {
     let mut runs: Vec<Run> = Vec::new();
+    let mut boxes: Vec<InlineBox> = Vec::new();
+    // Those of the boxes that are open, by their place among them.
+    let mut open: Vec<usize> = Vec::new();
     // At a line's start, a collapsible space goes.
     let mut prev_space = first;
     for p in pieces {
         match p {
             Piece::Atomic(_) => {}
+            Piece::Open(Open { node, font, room }) => {
+                open.push(boxes.len());
+                boxes.push(inline_box(node, font, runs.len()));
+                if room > 0.0 {
+                    runs.push(Run::room(room, font, node));
+                }
+            }
+            Piece::GoesOn(Open { node, font, .. }) => {
+                open.push(boxes.len());
+                boxes.push(InlineBox {
+                    begins: false,
+                    ..inline_box(node, font, runs.len())
+                });
+            }
+            Piece::Close { room } => {
+                let Some(closed) = open.pop().map(|at| &mut boxes[at]) else {
+                    continue;
+                };
+                if room > 0.0 {
+                    runs.push(Run::room(room, closed.font, closed.node));
+                }
+                (closed.runs.end, closed.ends) = (runs.len(), true);
+            }
             Piece::Break { font, node } => {
                 trim_end(&mut runs);
                 runs.push(Run {
@@ -1417,12 +1525,21 @@ fn paragraph(pieces: Vec<Piece>, container: &Style, first: bool, last: bool) -> 
             return None;
         }
     }
+    for at in open {
+        boxes[at].runs.end = runs.len();
+    }
+    // The last of the runs may have been spaces that went.
+    for b in &mut boxes {
+        b.runs = b.runs.start.min(runs.len())..b.runs.end.min(runs.len());
+    }
+    boxes.retain(|b| !b.runs.is_empty());
     let line_height = runs
         .iter()
         .map(|r| r.font.line)
         .fold(container.line_height.px(container.font_size), f32::max);
     Some(Paragraph {
         runs,
+        boxes,
         align: match container.text_align {
             st::TextAlign::Center => Align::Center,
             st::TextAlign::Right | st::TextAlign::End => Align::Right,
@@ -1436,17 +1553,48 @@ fn paragraph(pieces: Vec<Piece>, container: &Style, first: bool, last: bool) -> 
     })
 }
 
-/// The trailing collapsible space of a line goes.
+/// An inline element's box from the run `at`, open yet.
+fn inline_box(node: NodeId, font: Font, at: usize) -> InlineBox {
+    InlineBox {
+        node,
+        runs: at..at,
+        begins: true,
+        ends: false,
+        font,
+        background: Color::TRANSPARENT,
+        radius: [0.0; 4],
+        over: 0.0,
+        under: 0.0,
+    }
+}
+
+/// The trailing collapsible space of a line goes, before the room an inline
+/// element ends with too.
 fn trim_end(runs: &mut Vec<Run>) {
-    while let Some(last) = runs.last_mut() {
-        let trimmed = last.text.trim_end_matches(' ').len();
-        last.text.truncate(trimmed);
-        if last.text.is_empty() {
-            runs.pop();
-        } else {
+    for run in runs.iter_mut().rev().filter(|r| !r.is_room()) {
+        let trimmed = run.text.trim_end_matches(' ').len();
+        run.text.truncate(trimmed);
+        if !run.text.is_empty() {
             break;
         }
     }
+    while runs.last().is_some_and(|r| r.text.is_empty()) {
+        runs.pop();
+    }
+}
+
+/// The inline elements still open after `pieces`, as what comes after a box
+/// among them goes on in them.
+fn go_on(pieces: &[Piece]) -> Vec<Piece> {
+    let mut open = Vec::new();
+    for piece in pieces {
+        match piece {
+            Piece::Open(at) | Piece::GoesOn(at) => open.push(*at),
+            Piece::Close { .. } => _ = open.pop(),
+            Piece::Text { .. } | Piece::Atomic(_) | Piece::Break { .. } => {}
+        }
+    }
+    open.into_iter().map(Piece::GoesOn).collect()
 }
 
 fn capitalize(s: &str) -> String {
