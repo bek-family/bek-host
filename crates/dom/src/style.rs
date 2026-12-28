@@ -2277,7 +2277,10 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
     if style.visibility != base.visibility {
         put("visibility", style.visibility.css().into());
     }
-    if let Some(color) = style.caret_color.filter(|_| style.caret_color != base.caret_color) {
+    if let Some(color) = style
+        .caret_color
+        .filter(|_| style.caret_color != base.caret_color)
+    {
         put("caret-color", color.css());
     }
     if style.cursor != base.cursor {

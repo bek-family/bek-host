@@ -37,7 +37,10 @@ pub fn check() -> Result<Verdict, String> {
     let response = crate::resolve::http()
         .get(&url)
         // GitHub's API refuses a request with no User-Agent.
-        .set("User-Agent", concat!("bek-host/", env!("CARGO_PKG_VERSION")))
+        .set(
+            "User-Agent",
+            concat!("bek-host/", env!("CARGO_PKG_VERSION")),
+        )
         .call();
     let response = match response {
         Ok(r) => r,

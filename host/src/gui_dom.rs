@@ -566,12 +566,14 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
             disabled,
             readonly,
             max_chars,
+            caret,
         } = item
         else {
             continue;
         };
         let r = to_screen(&rect);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r));
+        child.visuals_mut().text_cursor.stroke.color = color32(caret);
         // A field's text stays in its box: a long line scrolls inside it,
         // and a textarea's lines scroll under it.
         child.set_clip_rect(clip.intersect(base_clip).intersect(r));

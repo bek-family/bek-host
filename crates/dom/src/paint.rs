@@ -790,7 +790,8 @@ fn hit_box(
     }
 }
 
-/// The scroll containers under `(x, y)`, innermost first.
+/// The scroll containers under `(x, y)`, innermost first: one shown there,
+/// wherever the boxes around it are.
 pub fn scrollers_at(
     doc: &Document,
     styles: &NodeMap<Style>,
@@ -798,45 +799,11 @@ pub fn scrollers_at(
     x: f32,
     y: f32,
 ) -> Vec<NodeId> {
-    let mut out = Vec::new();
-    if !layout.boxes.is_empty() {
-        scrollers(doc, styles, layout, 0, Walk::PAGE, x, y, &mut out);
-    }
-    out.reverse();
-    out
-}
-
-#[allow(clippy::too_many_arguments)]
-fn scrollers(
-    doc: &Document,
-    styles: &NodeMap<Style>,
-    layout: &Layout,
-    i: usize,
-    w: Walk,
-    x: f32,
-    y: f32,
-    out: &mut Vec<NodeId>,
-) {
-    let b = &layout.boxes[i];
-    let w = pinned(doc, styles, &b.content, w);
-    if !w.place(b.rect).contains(x, y) {
-        return;
-    }
-    let mut inner = w;
-    if let Content::Element(id) = &b.content {
-        if let Some(s) = styles.get(id) {
-            if clips(doc, *id, s).1 {
-                out.push(*id);
-                let (sx, sy) = doc.scroll.get(id).copied().unwrap_or((0.0, 0.0));
-                let (mx, my) = max_scroll(layout, styles, *id);
-                inner.dx -= sx.clamp(0.0, mx);
-                inner.dy -= sy.clamp(0.0, my);
-            }
-        }
-    }
-    for &c in &b.children {
-        scrollers(doc, styles, layout, c, inner, x, y, out);
-    }
+    let areas = scroll_areas(doc, styles, layout).into_iter().rev();
+    areas
+        .filter(|(_, shown)| shown.contains(x, y))
+        .map(|(id, _)| id)
+        .collect()
 }
 
 /// Every scroll container, with the part of its padding box that shows.

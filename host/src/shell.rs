@@ -819,8 +819,8 @@ impl Shell {
 /// malformed manifest or a signature that does not hold is refused, and so is
 /// one signed by somebody other than the publisher its registry entry names.
 fn vouch(src: &str, wasm: &[u8], publisher: Option<&str>) -> Result<Inspected> {
-    let info = bek_manifest::inspect(wasm)
-        .map_err(|e| anyhow::anyhow!("{src}: {e} — it was not run"))?;
+    let info =
+        bek_manifest::inspect(wasm).map_err(|e| anyhow::anyhow!("{src}: {e} — it was not run"))?;
     if let Some(want) = publisher {
         match &info.signed_by {
             SignedBy::Publisher(p) if p == want => {}

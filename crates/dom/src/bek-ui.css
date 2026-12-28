@@ -244,6 +244,7 @@ x-chips.strip x-chip {
   flex-shrink: 0; justify-content: center; height: 44px; padding: 0 16px;
   border-color: var(--bek-edge); border-radius: 16px; font-weight: 600;
 }
+x-chips.strip x-chip.selected { border-color: transparent; }
 /* How many there are of what a chip names. */
 x-chip small {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
@@ -329,8 +330,10 @@ x-veil {
 x-sheet {
   position: fixed; right: 8px; bottom: 8px; left: 8px; z-index: 90;
   display: flex; flex-direction: column; gap: 4px; padding: 10px 16px 20px;
+  box-sizing: border-box; max-height: calc(100% - 16px); overflow-y: auto;
   border-radius: 32px; background: var(--bek-card); box-shadow: 0 -4px 24px #00000033;
 }
+x-sheet > * { flex-shrink: 0; }
 x-handle {
   display: block; width: 40px; height: 5px; margin: 0 auto 12px;
   border-radius: 3px; background: var(--bek-hairline);
