@@ -10,7 +10,7 @@
 use super::layout::{Approx, Content, Font, Fonts, InlineBox, Layout, Paragraph, Placed, Rect};
 use super::style::{self as st, BorderStyle, Gradient, Shadow, Style};
 use super::svg::{self, Shape};
-use super::transform::Matrix;
+use super::transform::{Matrix, Transform};
 use super::values::{self, Color, Length};
 use super::{Document, Kind, NodeId, NodeMap, ROOT};
 
@@ -290,6 +290,45 @@ impl Item {
         }
     }
 
+    /// Drawn `opacity` (0 to 1) of what it is, for who draws no layers: each
+    /// thing of one on its own, which where they lie over one another is not
+    /// quite the same.
+    pub fn fade(&mut self, opacity: f32) {
+        match self {
+            Item::Clip(_) | Item::Unclip => {}
+            Item::Shadow { shadow, .. } => {
+                shadow.color = Some(shadow.color.unwrap_or(Color::BLACK).faded(opacity));
+            }
+            Item::Fill { color, .. } | Item::Progress { color, .. } => {
+                *color = color.faded(opacity);
+            }
+            Item::Gradient { gradient, .. } => {
+                for (color, _) in &mut gradient.stops {
+                    *color = color.faded(opacity);
+                }
+            }
+            Item::Border { colors, .. } => *colors = colors.map(|c| c.faded(opacity)),
+            Item::Text { paragraph, .. } => *paragraph = faded(paragraph, opacity),
+            Item::Image { opacity: own, .. } | Item::Layer { opacity: own, .. } => *own *= opacity,
+            Item::Field { font, caret, .. } => {
+                (font.color, *caret) = (font.color.faded(opacity), caret.faded(opacity));
+            }
+            Item::Select { font, .. } | Item::Marker { font, .. } => {
+                font.color = font.color.faded(opacity);
+            }
+            Item::Check { mark, .. } => *mark = mark.faded(opacity),
+            Item::Range { accent, track, .. } => {
+                (*accent, *track) = (accent.faded(opacity), track.faded(opacity));
+            }
+            Item::Shape { shape, .. } => {
+                shape.fill = shape.fill.map(|fill| fill.faded(opacity));
+                if let Some(stroke) = &mut shape.stroke {
+                    stroke.color = stroke.color.faded(opacity);
+                }
+            }
+        }
+    }
+
     /// One line for the headless runner: what, where, and the detail that
     /// matters; under a layer's, one for each thing in it.
     pub fn describe(&self) -> String {
@@ -460,10 +499,14 @@ fn paint(
 
 /// What takes the places in the box `b`, from its top left, to where its
 /// `transform` has them drawn; none when it only moves them, or does
-/// nothing.
+/// nothing, unless it does so by itself now. What fades by itself is a
+/// picture of its own as long as it is faded, and not of a sudden otherwise
+/// as that ends.
 fn layered(s: &Style, b: &Placed) -> Option<Matrix> {
-    let matrix = transformed(s, b)?;
-    matrix.only_moves().is_none().then_some(matrix)
+    let fades = || s.motion.as_ref().is_some_and(|motion| motion.fades());
+    let lifted = s.lifted || (s.opacity < 1.0 && fades());
+    let matrix = transformed(s, b).or(lifted.then_some(Matrix::NONE))?;
+    (lifted || matrix.only_moves().is_none()).then_some(matrix)
 }
 
 fn transformed(s: &Style, b: &Placed) -> Option<Matrix> {
@@ -548,15 +591,21 @@ fn paint_box(
 /// as what is around it scrolls, moved as its `transform` says when it is
 /// only moved.
 fn entered(doc: &Document, styles: &NodeMap<Style>, b: &Placed, w: Walk) -> Walk {
-    let w = stuck(styles, b, pinned(doc, styles, &b.content, w));
+    let w = kept(doc, styles, b, w);
     let Content::Element(id) = &b.content else {
         return w;
     };
-    let by = styles.get(id).and_then(|s| transformed(s, b));
+    let moved = styles.get(id).filter(|s| layered(s, b).is_none());
+    let by = moved.and_then(|s| transformed(s, b));
     match by.and_then(|matrix| matrix.only_moves()) {
         Some((x, y)) => w.moved(x, y),
         None => w,
     }
+}
+
+/// The walk come to `b`, whatever its `transform`.
+fn kept(doc: &Document, styles: &NodeMap<Style>, b: &Placed, w: Walk) -> Walk {
+    stuck(styles, b, pinned(doc, styles, &b.content, w))
 }
 
 /// The walk come to `b`, and gone on in its layer, if it is one.
@@ -667,19 +716,87 @@ pub fn seen_at(
         .by_node
         .get(&id)
         .or_else(|| layout.by_text.get(&id))?;
+    let b = &layout.boxes[i];
+    let w = come_to(doc, styles, b, walk_to(doc, styles, layout, id));
+    Some(w.onto.around(&w.place(b.rect)))
+}
+
+/// The walk gone in all that `id` is in.
+fn walk_to(doc: &Document, styles: &NodeMap<Style>, layout: &Layout, id: NodeId) -> Walk {
     let mut around: Vec<usize> = Vec::new();
     let mut at = doc.parent(id);
     while let Some(parent) = at {
         around.extend(layout.by_node.get(&parent));
         at = doc.parent(parent);
     }
-    let w = around.iter().rev().fold(Walk::PAGE, |w, &i| {
+    around.iter().rev().fold(Walk::PAGE, |w, &i| {
         let w = come_to(doc, styles, &layout.boxes[i], w);
         inside(doc, styles, layout, i, w)
-    });
+    })
+}
+
+/// Whether any of `id` is seen on a page as large as `page` (however large,
+/// if it does not say), where it is laid out, where it is drawn, and on the
+/// way between those and where one of `moves` takes it.
+pub(crate) fn in_sight(
+    doc: &Document,
+    (styles, layout): (&NodeMap<Style>, &Layout),
+    (id, moves): (NodeId, &[Transform]),
+    page: Option<(f32, f32)>,
+) -> bool {
+    let mut at = doc.parent(id);
+    while let Some(parent) = at {
+        if styles.get(&parent).is_none_or(|s| s.opacity <= 0.0) {
+            return false;
+        }
+        at = doc.parent(parent);
+    }
+    let (Some(&i), Some(s)) = (layout.by_node.get(&id), styles.get(&id)) else {
+        // In a line of text, or gone.
+        let around = doc.parent(id).filter(|_| styles.contains_key(&id));
+        return around.is_some_and(|around| in_sight(doc, (styles, layout), (around, &[]), page));
+    };
     let b = &layout.boxes[i];
-    let w = come_to(doc, styles, b, w);
-    Some(w.onto.around(&w.place(b.rect)))
+    let w = kept(doc, styles, b, walk_to(doc, styles, layout, id));
+    let (rect, inner) = (w.place(b.rect), w.place(b.padding_rect()));
+    let all = around(
+        &rect,
+        &Rect {
+            w: inner.w.max(b.extent.0),
+            h: inner.h.max(b.extent.1),
+            ..inner
+        },
+    );
+    if all.w <= 0.0 || all.h <= 0.0 {
+        // What is in it may be drawn past it.
+        return true;
+    }
+    let takes = moves.iter().chain([&s.transform]);
+    let there = takes.map(|to| to.matrix(s.transform_origin, &rect).around(&all));
+    let there = there.fold(all, |one, other| around(&one, &other));
+    let there = w.clip.map_or(there, |clip| clip.intersect(&there));
+    let mut seen = w.on_page(&there);
+    if let Some((w, h)) = page {
+        let page = Rect {
+            x: 0.0,
+            y: 0.0,
+            w,
+            h,
+        };
+        seen = seen.intersect(&page);
+    }
+    seen.w > 0.0 && seen.h > 0.0
+}
+
+/// The box around two.
+fn around(one: &Rect, other: &Rect) -> Rect {
+    let (x, y) = (one.x.min(other.x), one.y.min(other.y));
+    Rect {
+        x,
+        y,
+        w: (one.x + one.w).max(other.x + other.w) - x,
+        h: (one.y + one.h).max(other.y + other.h) - y,
+    }
 }
 
 /// A fixed element at its place in the viewport, whatever the page

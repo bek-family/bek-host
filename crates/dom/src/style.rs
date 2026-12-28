@@ -13,8 +13,9 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use super::css::{self, Compound, Declaration, Env, Rule, Selector, Sheet, Token};
+use super::css::{self, Compound, Declaration, Env, Keyframes, Rule, Selector, Sheet, Token};
 use super::select::{Matcher, State};
+use super::timing::Motion;
 use super::transform::{self, Transform};
 use super::values::{self, words, Color, Ctx, Length};
 use super::{Document, Element, Node, NodeId, NodeMap, ROOT};
@@ -361,6 +362,11 @@ pub struct Style {
     /// box: from its left, and from its top.
     pub transform: Transform,
     pub transform_origin: [Length; 2],
+    /// What of it moves by itself as it changes, or all the time.
+    pub motion: Option<Arc<Motion>>,
+    /// Whether it does now, faded or moved: it is then painted as a picture
+    /// of its own.
+    pub lifted: bool,
     /// Whether a text area is as tall as its text.
     pub field_sizing: FieldSizing,
     // Text — inherited.
@@ -444,6 +450,8 @@ impl Style {
             object_fit: ObjectFit::Fill,
             transform: Transform::default(),
             transform_origin: transform::MIDDLE,
+            motion: None,
+            lifted: false,
             field_sizing: FieldSizing::Fixed,
             color: Color::BLACK,
             font_size: 16.0,
@@ -522,6 +530,8 @@ impl Style {
         a.object_fit = other.object_fit;
         a.transform.clone_from(&other.transform);
         a.transform_origin = other.transform_origin;
+        a.motion.clone_from(&other.motion);
+        a.lifted = other.lifted;
         a.vars = other.vars.clone();
         a == *other
     }
@@ -585,6 +595,8 @@ pub(crate) struct Index {
     all: Filed,
     /// Those that ask what the user is doing to the page.
     seeing_user: Filed,
+    /// The `@keyframes` of the sheets, which each is of and which of its.
+    keyframes: HashMap<String, Vec<(Arc<Sheet>, usize)>>,
 }
 
 /// Rules, by their number, under the id, class or tag their selector must
@@ -609,6 +621,10 @@ impl Index {
     }
 
     fn add(&mut self, sheet: &Arc<Sheet>, origin: u8) {
+        for (at, frames) in sheet.keyframes.iter().enumerate() {
+            let named = self.keyframes.entry(frames.name.clone()).or_default();
+            named.push((sheet.clone(), at));
+        }
         for (rule, read) in sheet.rules.iter().enumerate() {
             for (selector, read) in read.selectors.iter().enumerate() {
                 let at = self.entries.len();
@@ -625,6 +641,13 @@ impl Index {
                 });
             }
         }
+    }
+
+    /// The `@keyframes` of that name that count on `env`: the last.
+    pub(crate) fn keyframes(&self, name: &str, env: &Env) -> Option<&Keyframes> {
+        let all = self.keyframes.get(name)?.iter().rev();
+        let mut all = all.map(|(sheet, at)| &sheet.keyframes[*at]);
+        all.find(|frames| frames.media.iter().all(|m| m.matches(env)))
     }
 
     fn candidates<'a>(&'a self, e: &'a Element) -> impl Iterator<Item = &'a Entry> + 'a {
@@ -699,11 +722,34 @@ pub fn compute(doc: &Document, env: &Env, state: State, reach: Reach) -> NodeMap
     styles
 }
 
+/// `style`, of an element in what is styled `parent`, with the declarations of
+/// a keyframe over it.
+pub(crate) fn framed(
+    (style, parent): (&Style, &Style),
+    declarations: &[Declaration],
+    (env, rem): (&Env, f32),
+) -> Style {
+    let mut framed = style.clone();
+    let cx = Ctx {
+        em: style.font_size,
+        rem,
+        vw: env.width,
+        vh: env.height,
+    };
+    for d in declarations {
+        if let Some(value) = resolve(&d.value, &style.vars) {
+            apply(&mut framed, parent, &d.name, &value, &cx);
+        }
+    }
+    framed
+}
+
 /// `styles`, as `compute` made them of what is shown with the user doing
 /// `was`, made as it would with `is`, the page and the screen the same: only
 /// what some rule matches in one and not in the other is styled again, with
 /// what is in it. A finger put down on a row of a long page changes the row.
-/// Whether what changed is only drawn otherwise, not laid out; `None`, and
+/// Whether what changed is only drawn otherwise, not laid out, and those
+/// changed that move by themselves go in `moved` as they were; `None`, and
 /// `styles` not to be used, when all must be styled again, and laid out: the
 /// font size everything is relative to changed, or what is shown.
 pub(crate) fn restyle(
@@ -711,6 +757,7 @@ pub(crate) fn restyle(
     env: &Env,
     (was, is): (State, State),
     styles: &mut NodeMap<Style>,
+    moved: &mut NodeMap<Style>,
 ) -> Option<bool> {
     let before = Matcher::new(doc, was);
     let mut styling = Styling::new(doc, env, is);
@@ -739,7 +786,10 @@ pub(crate) fn restyle(
                 return None;
             }
             repaint_only &= old.same_layout(&style);
-            styles.insert(id, style);
+            let moves = old.motion.is_some() || style.motion.is_some();
+            if let Some(old) = styles.insert(id, style).filter(|_| moves) {
+                moved.insert(id, old);
+            }
         }
         if !hidden {
             left.extend(node.children.iter().rev().map(|&child| (child, again)));
@@ -1290,6 +1340,10 @@ fn apply(s: &mut Style, parent: &Style, name: &str, value: &[Token], cx: &Ctx) {
             kw.as_deref().and_then(TextOverflow::parse),
         ),
         "object-fit" => set(&mut s.object_fit, kw.as_deref().and_then(ObjectFit::parse)),
+        _ if Motion::has(name) => {
+            let motion = s.motion.get_or_insert_with(Arc::default);
+            Arc::make_mut(motion).set(name, value);
+        }
         "transform" | "-webkit-transform" => set(&mut s.transform, Transform::parse(value, cx)),
         "transform-origin" | "-webkit-transform-origin" => {
             set(&mut s.transform_origin, transform::origin(value, cx))
@@ -2019,6 +2073,11 @@ fn copy_property(s: &mut Style, from: &Style, name: &str) {
         "list-style" | "list-style-type" => s.list_style = from.list_style,
         "pointer-events" => s.pointer_events = from.pointer_events,
         "z-index" => s.z_index = from.z_index,
+        _ if Motion::has(name) => {
+            let from = from.motion.clone().unwrap_or_default();
+            let motion = s.motion.get_or_insert_with(Arc::default);
+            Arc::make_mut(motion).copy(&from, name);
+        }
         "transform" | "-webkit-transform" => s.transform.clone_from(&from.transform),
         "transform-origin" | "-webkit-transform-origin" => {
             s.transform_origin = from.transform_origin;
@@ -2308,6 +2367,11 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
     if style.transform_origin != base.transform_origin {
         let [x, y] = style.transform_origin;
         put("transform-origin", format!("{} {}", x.css(), y.css()));
+    }
+    if let Some(motion) = &style.motion {
+        for (name, value) in motion.css().into_iter().filter(|(_, v)| v != "none") {
+            put(name, value);
+        }
     }
     if style.visibility != base.visibility {
         put("visibility", style.visibility.css().into());

@@ -17,21 +17,27 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub mod a11y;
 pub mod css;
 pub mod layout;
 pub mod markup;
+pub mod motion;
 pub mod paint;
 pub mod select;
 pub mod style;
 pub mod svg;
+pub mod timing;
 pub mod transform;
 pub mod values;
 
 use css::{Env, Selector, Sheet};
+pub use motion::Clock;
+use motion::Motions;
 use select::{Matcher, State};
 use style::{Display, Style};
+use transform::Transform;
 
 pub type NodeId = u32;
 
@@ -254,6 +260,8 @@ pub struct Document {
     scroll_root: bool,
     /// What was found by the selectors looked for since the last change.
     asked: RefCell<Asked>,
+    /// What moves by itself.
+    motions: Motions,
 }
 
 /// The most selectors whose elements are kept between changes.
@@ -334,6 +342,7 @@ impl Document {
             told: NodeMap::default(),
             scroll_root: false,
             asked: RefCell::default(),
+            motions: Motions::default(),
         };
         let root = doc
             .create_element("body")
@@ -1429,29 +1438,125 @@ impl Document {
     /// tree, the page or the pointer has changed.
     pub fn styles(&mut self, env: &Env) -> &NodeMap<Style> {
         let state = self.state();
-        let styled = match self.styled.take() {
-            Some(old) if old.styling == self.styling && old.env == *env => {
-                self.restyled(old, state)
+        let same = |old: &Styled| (old.styling, old.env, old.state) == (self.styling, *env, state);
+        if !self.styled.as_ref().is_some_and(same) {
+            self.style_again(env, state);
+        }
+        if !self.motions.none() {
+            self.move_on();
+        }
+        &self.styled.as_ref().expect("just styled").styles
+    }
+
+    /// The page styled as it is now, what moves put back first, and what
+    /// changed set moving.
+    fn style_again(&mut self, env: &Env, state: State) {
+        let mut motions = std::mem::take(&mut self.motions);
+        let mut old = self.styled.take();
+        if let Some(old) = &mut old {
+            motions.put_back(&mut old.styles);
+        }
+        let moves = old.as_ref().is_some_and(|old| old.env == *env);
+        let (styled, was, only) = match old {
+            Some(old) if old.styling == self.styling && moves => self.restyled(old, state),
+            old => {
+                let styled = self.styled_whole(old.as_ref(), env, state);
+                (styled, old.map(|old| old.styles).unwrap_or_default(), false)
             }
-            old => self.styled_whole(old.as_ref(), env, state),
         };
-        &self.styled.insert(styled).styles
+        let of = if only {
+            was.keys().copied().collect()
+        } else {
+            let moving = styled.styles.iter().filter(|(_, s)| s.motion.is_some());
+            let mut of: Vec<NodeId> = moving.map(|(id, _)| *id).chain(motions.nodes()).collect();
+            of.sort_unstable();
+            of.dedup();
+            of
+        };
+        let is = &styled.styles;
+        let (env, was) = (&styled.env, &was);
+        let ended = motions.follow(
+            self,
+            &motion::Styled {
+                env,
+                is,
+                was,
+                of,
+                moves,
+            },
+        );
+        self.styled = Some(styled);
+        self.motions = motions;
+        self.tell_ended(ended);
     }
 
     /// `old`, of the page as it is, with the user now doing `state` to it: a
     /// press or the focus changes a few elements, however many there are.
-    fn restyled(&mut self, mut old: Styled, state: State) -> Styled {
-        if old.state == state {
-            return old;
-        }
+    /// With it, how those were that move by themselves, and whether they are
+    /// only the ones changed, or all.
+    fn restyled(&mut self, mut old: Styled, state: State) -> (Styled, NodeMap<Style>, bool) {
         let states = (old.state, state);
-        match style::restyle(self, &old.env, states, &mut old.styles) {
+        let mut moved = NodeMap::default();
+        match style::restyle(self, &old.env, states, &mut old.styles, &mut moved) {
             Some(repaint_only) => {
                 self.layout_dirty |= !repaint_only;
-                Styled { state, ..old }
+                (Styled { state, ..old }, moved, true)
             }
-            None => self.styled_whole(None, &old.env, state),
+            None => {
+                old.styles.extend(moved);
+                let styled = self.styled_whole(None, &old.env, state);
+                (styled, old.styles, false)
+            }
         }
+    }
+
+    /// What moves put where it is now, over the styles.
+    fn move_on(&mut self) {
+        let Some(mut styled) = self.styled.take() else {
+            return;
+        };
+        let mut motions = std::mem::take(&mut self.motions);
+        let ended = motions.show(self, &mut styled.styles);
+        self.motions = motions;
+        self.styled = Some(styled);
+        self.tell_ended(ended);
+    }
+
+    /// Those whose movement ended told of it, if they listen: they only, not
+    /// what they are in, which may have a movement of its own.
+    fn tell_ended(&mut self, ended: Vec<motion::Ended>) {
+        for (node, kind, name) in ended {
+            let element = self.nodes.get(&node).and_then(Node::element);
+            if element.is_some_and(|e| e.listeners.iter().any(|k| k == kind)) {
+                self.dispatch(kind, node, &name, 0.0, 0.0);
+            }
+        }
+    }
+
+    /// The time the page is drawn at, given before each time it is laid out,
+    /// for what moves by itself (`transition`, `animation`). With none, as at
+    /// first, nothing does: the page is as it ends, and what would have moved
+    /// is told that it has.
+    pub fn set_clock(&mut self, clock: Option<Clock>) {
+        self.motions.clock = clock;
+    }
+
+    /// When the page, as last laid out, is next to be drawn for what moves by
+    /// itself: at the clock's `now`, that is at once, while something moves;
+    /// later, for what waits; never, when nothing does or none of it is seen.
+    pub fn moves_at(&self) -> Option<Duration> {
+        self.motions.next(self)
+    }
+
+    /// Whether any of `id` is seen on the page as last laid out, where it is
+    /// or where one of `moves` takes it.
+    fn in_sight(&self, id: NodeId, moves: &[Transform]) -> bool {
+        let (Some(s), Some(l)) = (&self.styled, &self.laid_out) else {
+            return false;
+        };
+        let page = (l.env.width, l.env.height);
+        let page = self.scroll_root.then_some(page);
+        paint::in_sight(self, (&s.styles, &l.layout), (id, moves), page)
     }
 
     /// The page styled, all of it, after it was styled as `old`.

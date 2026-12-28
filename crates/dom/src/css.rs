@@ -944,9 +944,26 @@ pub struct Rule {
     pub media: Vec<Media>,
 }
 
+/// `@keyframes`: what an `animation` of that name goes through.
+#[derive(Clone, Debug)]
+pub struct Keyframes {
+    pub name: String,
+    /// In the order of when they are.
+    pub frames: Vec<Frame>,
+    pub media: Vec<Media>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Frame {
+    /// How far through the animation it is, 0 to 1.
+    pub at: f32,
+    pub declarations: Vec<Declaration>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Sheet {
     pub rules: Vec<Rule>,
+    pub keyframes: Vec<Keyframes>,
     /// What was skipped and why, for the app's log.
     pub warnings: Vec<String>,
     /// How many warnings there were past `MAX_WARNINGS`.
@@ -970,6 +987,41 @@ pub fn parse(css: &str) -> Sheet {
     sheet
 }
 
+/// The frames in `block`; one whose place is not read is left out, and so is
+/// what is `!important`, which has no meaning there.
+fn keyframes(name: &[Token], block: &[Token], within: &[Media]) -> Option<Keyframes> {
+    let [Token::Ident(name) | Token::Str(name)] = name else {
+        return None;
+    };
+    let mut frames: Vec<Frame> = Vec::new();
+    let mut from = 0;
+    while let Some(brace) = block[from..].iter().position(|t| *t == Token::LBrace) {
+        let brace = from + brace;
+        let end = matching(block, brace);
+        let mut declarations = declarations(&block[brace + 1..end.min(block.len())]);
+        declarations.retain(|d| !d.important);
+        for place in split_top(&block[from..brace], &Token::Comma) {
+            let at = match trim(&place) {
+                [Token::Percentage(p)] if (0.0..=100.0).contains(p) => p / 100.0,
+                [Token::Ident(word)] if word.eq_ignore_ascii_case("from") => 0.0,
+                [Token::Ident(word)] if word.eq_ignore_ascii_case("to") => 1.0,
+                _ => continue,
+            };
+            frames.push(Frame {
+                at,
+                declarations: declarations.clone(),
+            });
+        }
+        from = (end + 1).min(block.len());
+    }
+    frames.sort_by(|one, other| one.at.total_cmp(&other.at));
+    Some(Keyframes {
+        name: name.clone(),
+        frames,
+        media: within.to_vec(),
+    })
+}
+
 /// The rules in `tokens`, under the `@media` list `within`.
 fn rules(tokens: &[Token], within: &[Media], nesting: usize, sheet: &mut Sheet) {
     let mut i = 0;
@@ -991,15 +1043,16 @@ fn rules(tokens: &[Token], within: &[Media], nesting: usize, sheet: &mut Sheet) 
                     continue;
                 }
                 let end = matching(tokens, j);
-                if name == "media" && nesting < MAX_MEDIA_NESTING {
+                let block = &tokens[j + 1..end.min(tokens.len())];
+                if matches!(name.as_str(), "keyframes" | "-webkit-keyframes") {
+                    match keyframes(trim(&tokens[start..j]), block, within) {
+                        Some(read) => sheet.keyframes.push(read),
+                        None => sheet.warn(format!("skipped @{name}: it has no name")),
+                    }
+                } else if name == "media" && nesting < MAX_MEDIA_NESTING {
                     let mut inner = within.to_vec();
                     inner.push(media(trim(&tokens[start..j])));
-                    rules(
-                        &tokens[j + 1..end.min(tokens.len())],
-                        &inner,
-                        nesting + 1,
-                        sheet,
-                    );
+                    rules(block, &inner, nesting + 1, sheet);
                 } else {
                     sheet.warn(format!("skipped @{name}: not read by this host"));
                 }

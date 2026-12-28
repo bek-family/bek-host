@@ -985,13 +985,14 @@ fn describe(n: &mut egui::accesskit::Node, a: &Accessible, widget: bool) {
 
 /// The page's things with none in a layer: egui's widgets are neither turned
 /// nor made larger, so what a `transform` draws so is moved only, as its
-/// middle is, and not faded.
+/// middle is.
 fn flat(items: Vec<Item>) -> Vec<Item> {
     let mut all = Vec::with_capacity(items.len());
     for item in items {
         let Item::Layer {
             rect,
             matrix,
+            opacity,
             items,
             ..
         } = item
@@ -1006,6 +1007,7 @@ fn flat(items: Vec<Item>) -> Vec<Item> {
             if let Some(rect) = item.rect_mut() {
                 (rect.x, rect.y) = (rect.x + by.0, rect.y + by.1);
             }
+            item.fade(opacity);
             all.push(item);
         }
     }

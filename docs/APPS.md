@@ -185,6 +185,19 @@ element answers.
   stay. A percentage is of its own box. Larger, smaller or turned, it is faded
   by `opacity` as one picture. It does not come over what is after it by
   itself: that is `z-index`'s. No `skew()`, `matrix()` or perspective.
+- **`transition`** and **`@keyframes`** with **`animation`**, of `transform`,
+  `opacity`, `background-color` and `color`: what is only drawn, so that a page
+  is neither styled nor laid out for a frame. Another property in one changes
+  at once. All the longhands but `animation-play-state`; `cubic-bezier()` and
+  `steps()`; turned round on its way, a transition goes back from where it is.
+  As on the web an element does not move as it first shows, or comes from
+  `display: none`: that is an `animation`'s, which begins then. `animationend`
+  (its `value` the animation's name) and `transitionend` (the property's) are
+  told to the element itself, if it listens: when to take away what faded out.
+  The system runs them, at the person's own pace; where they want no motion,
+  and in a window of this host, everything is at once as it ends, and what
+  listens is told so. What never ends is drawn only while it is in sight, and
+  one of `steps()` only as it jumps.
 - **`@media`** on `min-`/`max-width` and `-height`, `orientation`,
   `prefers-color-scheme` and `hover`.
 - What a sheet cannot say is skipped and logged (`css: skipped …`).
@@ -193,7 +206,7 @@ Text inside a paragraph flows as one block: an inline element (`span`, `b`,
 `a`, `mark`, `code`) gives its text a look, and a background behind it on
 every line it takes, with its padding and its `border-radius` where it begins
 and ends; it has no box of its own (no border, no size, no `transform`). No
-transitions, animations, web fonts or `<canvas>` yet.
+web fonts or `<canvas>` yet.
 
 **The shell's colours** are variables every element can use, and they follow
 the system's light or dark theme — an app that uses them does too:
