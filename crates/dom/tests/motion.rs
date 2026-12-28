@@ -295,3 +295,40 @@ fn a_page_of_what_has_ended_is_as_one_that_never_moved() {
     }
     assert_eq!(moved.doc.display_list(), still.doc.display_list());
 }
+
+#[test]
+fn the_moment_an_animation_to_the_right_has_moved_its_element_so_far_is_known() {
+    let sheet = "@keyframes away { to { transform: translateX(100%) } } \
+                 @keyframes down { to { transform: translateY(100%) } } \
+                 #a.away { animation: away .1s linear 20ms forwards } \
+                 #b { transition: opacity .2s linear } #b.off { opacity: 0 } \
+                 #b.down { animation: down .1s }";
+    let mut page = Page::new("<div id='a'></div><div id='b'></div>", sheet);
+    let a = page.id("a");
+    let millis = |at: Duration| at.as_secs_f64().mul_add(1000.0, -(START as f64)).round();
+    assert_eq!(page.doc.turned(a, 30.0), None, "nothing takes it away");
+    page.set("a", "away");
+    page.set("b", "off");
+    page.at(1000);
+    let left = |page: &Page| page.doc.turned(a, 30.0).unwrap();
+    let turned = left(&page);
+    let moments = [turned.began, turned.now, turned.ends].map(millis);
+    assert_eq!((moments, turned.far), ([1020.0, 1050.0, 1120.0], 100.0));
+    // Drawn then, it is there; and what began with it is as far on.
+    page.at(1050);
+    let moved = page.doc.computed(a).unwrap().transform.css();
+    assert_eq!(
+        (moved.as_str(), page.opacity("b")),
+        ("translate(30%, 0px)", 0.75)
+    );
+    assert_eq!(left(&page), turned, "wherever the clock is");
+    // Back where it began, and never quite there while a finger has it.
+    assert_eq!(page.doc.turned(a, -5.0).unwrap().now, turned.began);
+    let last = page.doc.turned(a, 500.0).unwrap();
+    assert!(last.now < last.ends && millis(last.now) == millis(last.ends));
+    page.at(1120);
+    assert_eq!(page.doc.turned(a, 30.0), None, "over");
+    page.set("b", "down");
+    page.at(1200);
+    assert_eq!(page.doc.turned(page.id("b"), 1.0), None, "not to the right");
+}

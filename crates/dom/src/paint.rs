@@ -74,6 +74,9 @@ pub enum Item {
         max_chars: Option<usize>,
         /// `caret-color`, else its text's.
         caret: Color,
+        /// `--bek-hint`, else its text's at half: what its `placeholder` is
+        /// drawn in.
+        hint: Color,
     },
     /// A `select`, closed: the chosen option and an arrow; its options are
     /// the renderer's to offer when it is tapped.
@@ -310,8 +313,12 @@ impl Item {
             Item::Border { colors, .. } => *colors = colors.map(|c| c.faded(opacity)),
             Item::Text { paragraph, .. } => *paragraph = faded(paragraph, opacity),
             Item::Image { opacity: own, .. } | Item::Layer { opacity: own, .. } => *own *= opacity,
-            Item::Field { font, caret, .. } => {
-                (font.color, *caret) = (font.color.faded(opacity), caret.faded(opacity));
+            Item::Field {
+                font, caret, hint, ..
+            } => {
+                for color in [&mut font.color, caret, hint] {
+                    *color = color.faded(opacity);
+                }
             }
             Item::Select { font, .. } | Item::Marker { font, .. } => {
                 font.color = font.color.faded(opacity);
@@ -958,6 +965,9 @@ fn control(
             readonly: e.attr("readonly").is_some(),
             max_chars: e.attr("maxlength").and_then(|m| m.trim().parse().ok()),
             caret: s.caret_color.unwrap_or(s.color).faded(opacity),
+            hint: token(s, "--bek-hint")
+                .unwrap_or(s.color.faded(0.5))
+                .faded(opacity),
         }),
         "select" => out.push(Item::Select {
             rect: content,
@@ -999,10 +1009,12 @@ fn control(
 
 /// The host's accent, as the element's variables have it.
 fn accent(s: &Style) -> Color {
-    s.vars
-        .get("--bek-accent")
-        .and_then(|v| values::color(v, s.color))
-        .unwrap_or(s.color)
+    token(s, "--bek-accent").unwrap_or(s.color)
+}
+
+/// A colour the element's variables have.
+fn token(s: &Style, name: &str) -> Option<Color> {
+    s.vars.get(name).and_then(|v| values::color(v, s.color))
 }
 
 /// Black or white, whichever reads on `c`.

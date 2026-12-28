@@ -214,7 +214,8 @@ the system's light or dark theme — an app that uses them does too:
 `--bek-muted`, `--bek-accent`, `--bek-accent-text`,
 `--bek-accent-wash`, `--bek-danger`, `--bek-field`. Every element
 also starts with the shell's own look — a button looks like a button — until
-a sheet says otherwise.
+a sheet says otherwise. `--bek-hint`, which is not set, is the colour of a
+field's `placeholder` on the system: without it, the field's own at half.
 
 ### Controls
 

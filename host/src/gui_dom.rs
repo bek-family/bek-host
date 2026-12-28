@@ -570,6 +570,7 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
             readonly,
             max_chars,
             caret,
+            hint: _,
         } = item
         else {
             continue;

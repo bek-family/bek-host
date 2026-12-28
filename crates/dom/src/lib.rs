@@ -33,8 +33,8 @@ pub mod transform;
 pub mod values;
 
 use css::{Env, Selector, Sheet};
-pub use motion::Clock;
 use motion::Motions;
+pub use motion::{Clock, Turned};
 use select::{Matcher, State};
 use style::{Display, Style};
 use transform::Transform;
@@ -197,6 +197,16 @@ fn pairs(p: &[(String, String)]) -> usize {
     p.iter().map(|(k, v)| k.len() + v.len()).sum()
 }
 
+/// An element that a finger turns away to the right.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turn {
+    pub element: NodeId,
+    /// How far the finger has gone with it, in the page's pixels.
+    pub moved: f32,
+    /// The finger lifted: whether it goes on away, or back.
+    pub lifted: Option<bool>,
+}
+
 /// The tree, its events, and what the user is doing to it.
 pub struct Document {
     nodes: NodeMap<Node>,
@@ -250,6 +260,10 @@ pub struct Document {
     /// how far: drawn moved by that, with all in it; its box, and what a
     /// tap finds, stay where they were.
     pub shift: Option<(NodeId, f32)>,
+    /// The element a finger turns away to the right (a page turned back to
+    /// the one under it), for who gives the page its clock: what takes it
+    /// there is an animation of its own, as far on as the finger is.
+    pub turn: Option<Turn>,
     /// What each element was last told of itself ([`Document::tell`]), by
     /// the kind of event.
     told: NodeMap<Vec<(&'static str, bool)>>,
@@ -339,6 +353,7 @@ impl Document {
             layout_dirty: true,
             scroll: NodeMap::default(),
             shift: None,
+            turn: None,
             told: NodeMap::default(),
             scroll_root: false,
             asked: RefCell::default(),
@@ -1546,6 +1561,18 @@ impl Document {
     /// later, for what waits; never, when nothing does or none of it is seen.
     pub fn moves_at(&self) -> Option<Duration> {
         self.motions.next(self)
+    }
+
+    /// The animation that takes `id` to the right, as it is when it has moved
+    /// it by `by` of the page's pixels from where it began: the clock given
+    /// that moment, the element follows a finger, and all that began with it
+    /// goes with it. None while no animation takes it there, once, on the
+    /// page as last laid out.
+    pub fn turned(&self, id: NodeId, by: f32) -> Option<Turned> {
+        let (styled, laid_out) = (self.styled.as_ref()?, self.laid_out.as_ref()?);
+        let rect = laid_out.layout.rect_of(id)?;
+        self.motions
+            .turned(id, (styled.styles.get(&id)?, &rect), by)
     }
 
     /// Whether any of `id` is seen on the page as last laid out, where it is

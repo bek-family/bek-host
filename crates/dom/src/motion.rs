@@ -10,9 +10,10 @@
 use std::time::Duration;
 
 use super::css::{self, Declaration, Env};
+use super::layout::Rect;
 use super::style::{framed, Display, Style};
 use super::timing::{easing, Animations, Direction, Easing, Fill, Motion, Pace, Property};
-use super::transform::Transform;
+use super::transform::{Transform, MIDDLE};
 use super::values::Color;
 use super::{Document, NodeId, NodeMap, ROOT};
 
@@ -25,6 +26,22 @@ pub struct Clock {
     /// person's choice.
     pub pace: f32,
 }
+
+/// How far along an animation that takes its element to the right is, as it
+/// has moved it so far (`Document::turned`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turned {
+    /// When it began, when it is that far, and when it ends, by the clock.
+    pub began: Duration,
+    pub now: Duration,
+    pub ends: Duration,
+    /// How far it moves its element in all.
+    pub far: f32,
+}
+
+/// The last moment a finger takes an animation to, of the time from 0 to 1:
+/// it ends once it is let go.
+const NEARLY: f32 = 0.9999;
 
 /// What something that moves is, at a moment.
 #[derive(Clone, Debug, PartialEq)]
@@ -101,9 +118,11 @@ fn fine(seconds: f32) -> f64 {
 }
 
 /// Seconds from one moment of the clock to another, less those waited; none
-/// back. As fine after days as at first.
+/// back. As fine after days as at first; to the nanosecond, as the clock is,
+/// so that what is to end now has.
 fn since(began: Duration, now: Duration, delay: f32) -> f64 {
-    now.saturating_sub(began).as_secs_f64() - fine(delay)
+    let gone = now.saturating_sub(began).as_secs_f64() - fine(delay);
+    (gone * 1e9).round() / 1e9
 }
 
 /// The moment so many seconds after another.
@@ -308,6 +327,43 @@ impl Play {
         let turns = f64::from(turns) + f64::from(next);
         let next = fine(self.pace.delay) + turns * fine(self.pace.duration);
         Some(after(self.began, next).max(now))
+    }
+
+    /// As it has moved its element, of a box `rect` and a `transform` of its
+    /// own, by `by` to the right from where it began; none when it takes it
+    /// nowhere there, once.
+    fn moved(&self, (own, rect): (&Transform, &Rect), by: f32) -> Option<Turned> {
+        let moves = |track: &&Track| track.property == Property::Transform;
+        let track = self.tracks.iter().find(moves)?;
+        let own = Value::Transform(own.clone());
+        let x = |time: f32| match track.value(self.turned((0.0, time)), &own) {
+            Value::Transform(is) => is.matrix(MIDDLE, rect).apply(rect.x, rect.y).0,
+            _ => rect.x,
+        };
+        let (start, far) = (x(0.0), x(1.0) - x(0.0));
+        if self.over || self.count != 1.0 || self.pace.duration <= 0.0 || far < 1.0 {
+            return None;
+        }
+        // Halved until it is as fine as a pixel, and finer.
+        let (mut before, mut there) = (0.0, NEARLY);
+        for _ in 0..20 {
+            let half = f32::midpoint(before, there);
+            if x(half) - start < by {
+                before = half;
+            } else {
+                there = half;
+            }
+        }
+        let when = |time: f32| {
+            let gone = f64::from(time) * fine(self.pace.duration);
+            after(self.began, fine(self.pace.delay) + gone)
+        };
+        Some(Turned {
+            began: when(0.0),
+            now: when(if by > 0.0 { there } else { 0.0 }),
+            ends: when(1.0),
+            far,
+        })
     }
 
     /// When it ends, if it does and has not.
@@ -555,6 +611,16 @@ impl Motions {
         self.moving
             .retain(|moving| !moving.changes.is_empty() || !moving.plays.is_empty());
         ended
+    }
+
+    /// The animation that takes `node`, of that style and that box, to the
+    /// right, as it has moved it by `by`.
+    pub fn turned(&self, node: NodeId, (is, rect): (&Style, &Rect), by: f32) -> Option<Turned> {
+        let aside = self.aside.iter().find(|aside| aside.node == node);
+        let own = aside.map_or(&is.transform, |aside| &aside.transform);
+        let moving = self.moving.iter().find(|moving| moving.node == node)?;
+        let mut plays = moving.plays.iter().rev();
+        plays.find_map(|play| play.moved((own, rect), by))
     }
 
     /// When the page is next to be drawn for what moves on it: now, for
