@@ -224,7 +224,7 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
     // Images the page draws, read before the document is borrowed.
     let items = shell
         .document()
-        .map(|d| d.display_list())
+        .map(|d| flat(d.display_list()))
         .unwrap_or_default();
     let mut images = HashMap::new();
     for item in &items {
@@ -260,6 +260,8 @@ pub fn show(ui: &mut egui::Ui, shell: &mut Shell, view: &mut DomView, reveal: bo
         }
         let painter = ui.painter().with_clip_rect(clip);
         match item {
+            // None is left (`flat`).
+            Item::Layer { .. } => {}
             Item::Clip(r) => clips.push(to_screen(&r).intersect(base_clip)),
             Item::Unclip => {
                 clips.pop();
@@ -979,6 +981,35 @@ fn describe(n: &mut egui::accesskit::Node, a: &Accessible, widget: bool) {
         n.add_action(Action::Increment);
         n.add_action(Action::Decrement);
     }
+}
+
+/// The page's things with none in a layer: egui's widgets are neither turned
+/// nor made larger, so what a `transform` draws so is moved only, as its
+/// middle is, and not faded.
+fn flat(items: Vec<Item>) -> Vec<Item> {
+    let mut all = Vec::with_capacity(items.len());
+    for item in items {
+        let Item::Layer {
+            rect,
+            matrix,
+            items,
+            ..
+        } = item
+        else {
+            all.push(item);
+            continue;
+        };
+        let middle = (rect.w / 2.0, rect.h / 2.0);
+        let there = matrix.apply(middle.0, middle.1);
+        let by = (rect.x + there.0 - middle.0, rect.y + there.1 - middle.1);
+        for mut item in flat(items) {
+            if let Some(rect) = item.rect_mut() {
+                (rect.x, rect.y) = (rect.x + by.0, rect.y + by.1);
+            }
+            all.push(item);
+        }
+    }
+    all
 }
 
 /// Where an item that is only paint draws, and how far past it: a shadow

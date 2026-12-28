@@ -205,6 +205,22 @@ pub fn px(tokens: &[Token], cx: &Ctx) -> Option<f32> {
     }
 }
 
+/// An angle, in degrees.
+pub fn angle(tokens: &[Token]) -> Option<f32> {
+    let degrees = match tokens {
+        [Token::Number(n)] if *n == 0.0 => 0.0,
+        [Token::Dimension(n, unit)] => match unit.as_str() {
+            "deg" => *n,
+            "turn" => n * 360.0,
+            "rad" => n.to_degrees(),
+            "grad" => n * 0.9,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    degrees.is_finite().then_some(degrees)
+}
+
 fn unit_px(n: f32, unit: &str, cx: &Ctx) -> Option<f32> {
     let v = match unit {
         "px" => n,

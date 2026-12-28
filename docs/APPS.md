@@ -178,6 +178,13 @@ element answers.
   as its text (`field-sizing: content`). `text-size-adjust: none` keeps text
   at its size where the person has asked for larger text: an emoji that is a
   picture, a number in a round badge.
+- **`transform`**: `translate()`, `scale()`, `rotate()` and those of one axis
+  (`translateY`, `scaleX`), about `transform-origin` (the middle). The element
+  is drawn so with all that is in it, what is `fixed` too, and is found by a
+  finger where it is drawn; its place in the layout, and what is around it,
+  stay. A percentage is of its own box. Larger, smaller or turned, it is faded
+  by `opacity` as one picture. It does not come over what is after it by
+  itself: that is `z-index`'s. No `skew()`, `matrix()` or perspective.
 - **`@media`** on `min-`/`max-width` and `-height`, `orientation`,
   `prefers-color-scheme` and `hover`.
 - What a sheet cannot say is skipped and logged (`css: skipped …`).
@@ -185,7 +192,7 @@ element answers.
 Text inside a paragraph flows as one block: an inline element (`span`, `b`,
 `a`, `mark`, `code`) gives its text a look, and a background behind it on
 every line it takes, with its padding and its `border-radius` where it begins
-and ends; it has no box of its own (no border, no size). No transforms,
+and ends; it has no box of its own (no border, no size, no `transform`). No
 transitions, animations, web fonts or `<canvas>` yet.
 
 **The shell's colours** are variables every element can use, and they follow

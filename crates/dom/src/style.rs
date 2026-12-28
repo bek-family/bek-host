@@ -15,6 +15,7 @@ use std::sync::{Arc, OnceLock};
 
 use super::css::{self, Compound, Declaration, Env, Rule, Selector, Sheet, Token};
 use super::select::{Matcher, State};
+use super::transform::{self, Transform};
 use super::values::{self, words, Color, Ctx, Length};
 use super::{Document, Element, Node, NodeId, NodeMap, ROOT};
 
@@ -356,6 +357,10 @@ pub struct Style {
     pub shadow: Option<Shadow>,
     pub text_overflow: TextOverflow,
     pub object_fit: ObjectFit,
+    /// How it is drawn elsewhere than it is laid out, and about where in its
+    /// box: from its left, and from its top.
+    pub transform: Transform,
+    pub transform_origin: [Length; 2],
     /// Whether a text area is as tall as its text.
     pub field_sizing: FieldSizing,
     // Text — inherited.
@@ -437,6 +442,8 @@ impl Style {
             shadow: None,
             text_overflow: TextOverflow::Clip,
             object_fit: ObjectFit::Fill,
+            transform: Transform::default(),
+            transform_origin: transform::MIDDLE,
             field_sizing: FieldSizing::Fixed,
             color: Color::BLACK,
             font_size: 16.0,
@@ -513,6 +520,8 @@ impl Style {
         a.text_decoration = other.text_decoration;
         a.list_style = other.list_style;
         a.object_fit = other.object_fit;
+        a.transform.clone_from(&other.transform);
+        a.transform_origin = other.transform_origin;
         a.vars = other.vars.clone();
         a == *other
     }
@@ -1281,6 +1290,10 @@ fn apply(s: &mut Style, parent: &Style, name: &str, value: &[Token], cx: &Ctx) {
             kw.as_deref().and_then(TextOverflow::parse),
         ),
         "object-fit" => set(&mut s.object_fit, kw.as_deref().and_then(ObjectFit::parse)),
+        "transform" | "-webkit-transform" => set(&mut s.transform, Transform::parse(value, cx)),
+        "transform-origin" | "-webkit-transform-origin" => {
+            set(&mut s.transform_origin, transform::origin(value, cx))
+        }
         "color" => set(&mut s.color, values::color(value, parent.color)),
         "font-size" => set(&mut s.font_size, font_size(value, parent.font_size, cx)),
         "font-weight" => set(&mut s.font_weight, font_weight(value, parent.font_weight)),
@@ -1677,14 +1690,8 @@ fn gradient(t: &[Token], current: Color) -> Option<Gradient> {
         let first = css::trim(first);
         let fw = words(first);
         match first {
-            [Token::Dimension(n, u)] => {
-                angle = match u.as_str() {
-                    "deg" => *n,
-                    "turn" => n * 360.0,
-                    "rad" => n.to_degrees(),
-                    "grad" => n * 0.9,
-                    _ => return None,
-                };
+            [Token::Dimension(..)] => {
+                angle = values::angle(first)?;
                 stops_from = 1;
             }
             _ if fw
@@ -2012,6 +2019,10 @@ fn copy_property(s: &mut Style, from: &Style, name: &str) {
         "list-style" | "list-style-type" => s.list_style = from.list_style,
         "pointer-events" => s.pointer_events = from.pointer_events,
         "z-index" => s.z_index = from.z_index,
+        "transform" | "-webkit-transform" => s.transform.clone_from(&from.transform),
+        "transform-origin" | "-webkit-transform-origin" => {
+            s.transform_origin = from.transform_origin;
+        }
         "float" => s.float = from.float,
         "clear" => s.clear = from.clear,
         "order" => s.order = from.order,
@@ -2290,6 +2301,13 @@ pub fn describe(style: &Style, parent: &Style, tag: &str) -> String {
                 d.join(" ")
             },
         );
+    }
+    if style.transform != base.transform {
+        put("transform", style.transform.css());
+    }
+    if style.transform_origin != base.transform_origin {
+        let [x, y] = style.transform_origin;
+        put("transform-origin", format!("{} {}", x.css(), y.css()));
     }
     if style.visibility != base.visibility {
         put("visibility", style.visibility.css().into());

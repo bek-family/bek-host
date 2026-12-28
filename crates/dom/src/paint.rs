@@ -10,6 +10,7 @@
 use super::layout::{Approx, Content, Font, Fonts, InlineBox, Layout, Paragraph, Placed, Rect};
 use super::style::{self as st, BorderStyle, Gradient, Shadow, Style};
 use super::svg::{self, Shape};
+use super::transform::Matrix;
 use super::values::{self, Color, Length};
 use super::{Document, Kind, NodeId, NodeMap, ROOT};
 
@@ -125,6 +126,19 @@ pub enum Item {
         font: Font,
         line: f32,
     },
+    /// An element drawn elsewhere than it is laid out, larger or turned
+    /// (`transform`), with all that is in it: one picture of `items`, faded
+    /// as one.
+    Layer {
+        node: NodeId,
+        /// Its box, where it would be without that.
+        rect: Rect,
+        /// What takes the points of `items`, whose places are from the box's
+        /// top left, to where they are drawn, from there too.
+        matrix: Matrix,
+        opacity: f32,
+        items: Vec<Item>,
+    },
 }
 
 /// Where the walk is: how far scrolling has moved things, what clips them,
@@ -133,7 +147,13 @@ pub enum Item {
 struct Walk {
     dx: f32,
     dy: f32,
+    /// The same for what is fixed, which no scrolling moves.
+    fixed: (f32, f32),
     clip: Option<Rect>,
+    /// What takes the walk's places to the page's, within a layer or several,
+    /// and what clips those on the page.
+    onto: Matrix,
+    shown: Option<Rect>,
     /// What a sticky element is kept in sight of, where it is drawn: the
     /// nearest container that clips, within its padding.
     port: Option<Rect>,
@@ -148,7 +168,10 @@ impl Walk {
     const PAGE: Walk = Walk {
         dx: 0.0,
         dy: 0.0,
+        fixed: (0.0, 0.0),
         clip: None,
+        onto: Matrix::NONE,
+        shown: None,
         port: None,
         within: Rect {
             x: 0.0,
@@ -166,6 +189,42 @@ impl Walk {
             y: r.y + self.dy,
             ..r
         }
+    }
+
+    /// The walk with all that is from here on moved so far.
+    fn moved(self, x: f32, y: f32) -> Walk {
+        let by = |r: Rect| Rect {
+            x: r.x + x,
+            y: r.y + y,
+            ..r
+        };
+        Walk {
+            dx: self.dx + x,
+            dy: self.dy + y,
+            fixed: (self.fixed.0 + x, self.fixed.1 + y),
+            port: self.port.map(by),
+            within: by(self.within),
+            ..self
+        }
+    }
+
+    /// The walk gone on in a layer: the places in it are from the top left
+    /// of `rect`, and `matrix` takes them to where they are drawn, from
+    /// there too.
+    fn in_layer(self, rect: &Rect, matrix: &Matrix) -> Walk {
+        let there = Matrix::moved(rect.x, rect.y).after(matrix);
+        Walk {
+            clip: None,
+            onto: self.onto.after(&there),
+            shown: self.clip.map(|clip| self.on_page(&clip)).or(self.shown),
+            ..self.moved(-rect.x, -rect.y)
+        }
+    }
+
+    /// What is seen on the page of a box where the walk is.
+    fn on_page(&self, r: &Rect) -> Rect {
+        let there = self.onto.around(r);
+        self.shown.map_or(there, |shown| shown.intersect(&there))
     }
 }
 
@@ -209,8 +268,30 @@ pub fn max_scroll(layout: &Layout, styles: &NodeMap<Style>, id: NodeId) -> (f32,
 }
 
 impl Item {
+    /// Where it is, to be moved; what ends a clip is nowhere.
+    pub fn rect_mut(&mut self) -> Option<&mut Rect> {
+        match self {
+            Item::Unclip => None,
+            Item::Clip(rect)
+            | Item::Shadow { rect, .. }
+            | Item::Fill { rect, .. }
+            | Item::Gradient { rect, .. }
+            | Item::Border { rect, .. }
+            | Item::Text { rect, .. }
+            | Item::Image { rect, .. }
+            | Item::Field { rect, .. }
+            | Item::Select { rect, .. }
+            | Item::Check { rect, .. }
+            | Item::Range { rect, .. }
+            | Item::Progress { rect, .. }
+            | Item::Shape { rect, .. }
+            | Item::Marker { rect, .. }
+            | Item::Layer { rect, .. } => Some(rect),
+        }
+    }
+
     /// One line for the headless runner: what, where, and the detail that
-    /// matters.
+    /// matters; under a layer's, one for each thing in it.
     pub fn describe(&self) -> String {
         use super::css::number as n;
         let at = |r: &Rect| format!("{},{} {}x{}", n(r.x), n(r.y), n(r.w), n(r.h));
@@ -223,6 +304,26 @@ impl Item {
                 n(shadow.blur),
                 shadow.color.map_or(String::new(), |c| c.css())
             ),
+            Item::Layer {
+                node,
+                rect,
+                matrix,
+                opacity,
+                items,
+            } => {
+                let matrix: Vec<String> = matrix.0.iter().map(|v| n(*v)).collect();
+                let faded = if *opacity < 1.0 {
+                    format!(" opacity {}", n(*opacity))
+                } else {
+                    String::new()
+                };
+                let mut lines =
+                    format!("layer #{node} {} by {}{faded}", at(rect), matrix.join(" "));
+                for item in items {
+                    lines += &format!("\n  {}", item.describe().replace('\n', "\n  "));
+                }
+                lines
+            }
             Item::Fill {
                 rect,
                 radius,
@@ -322,7 +423,69 @@ fn paint(
     out: &mut Vec<Item>,
 ) {
     let b = &layout.boxes[i];
-    let w = shifted(doc, &b.content, entered(doc, styles, b, w));
+    let mut w = shifted(doc, &b.content, entered(doc, styles, b, w));
+    let style = match &b.content {
+        Content::Element(id) => styles.get(id).map(|s| (*id, s)),
+        _ => None,
+    };
+    if let Some((node, s)) = style {
+        w.opacity *= s.opacity;
+        if w.opacity <= 0.0 {
+            return;
+        }
+        if let Some(matrix) = layered(s, b) {
+            // Of no width or no height, nothing of it is seen.
+            if matrix.inverse().is_none() {
+                return;
+            }
+            let (rect, opacity) = (w.place(b.rect), w.opacity);
+            let mut items = Vec::new();
+            let inner = Walk {
+                opacity: 1.0,
+                ..w.in_layer(&rect, &matrix)
+            };
+            paint_box(doc, styles, layout, i, inner, &mut items);
+            out.push(Item::Layer {
+                node,
+                rect,
+                matrix,
+                opacity,
+                items,
+            });
+            return;
+        }
+    }
+    paint_box(doc, styles, layout, i, w, out);
+}
+
+/// What takes the places in the box `b`, from its top left, to where its
+/// `transform` has them drawn; none when it only moves them, or does
+/// nothing.
+fn layered(s: &Style, b: &Placed) -> Option<Matrix> {
+    let matrix = transformed(s, b)?;
+    matrix.only_moves().is_none().then_some(matrix)
+}
+
+fn transformed(s: &Style, b: &Placed) -> Option<Matrix> {
+    let from_corner = Rect {
+        x: 0.0,
+        y: 0.0,
+        ..b.rect
+    };
+    let some = !s.transform.0.is_empty();
+    some.then(|| s.transform.matrix(s.transform_origin, &from_corner))
+}
+
+/// The box `i` and what is in it, where the walk is, as faded as it is.
+fn paint_box(
+    doc: &Document,
+    styles: &NodeMap<Style>,
+    layout: &Layout,
+    i: usize,
+    w: Walk,
+    out: &mut Vec<Item>,
+) {
+    let b = &layout.boxes[i];
     let rect = w.place(b.rect);
     match &b.content {
         Content::Line => {
@@ -342,10 +505,7 @@ fn paint(
             let Some(s) = styles.get(id) else {
                 return;
             };
-            let opacity = w.opacity * s.opacity;
-            if opacity <= 0.0 {
-                return;
-            }
+            let opacity = w.opacity;
             let visible = s.visibility == st::Visibility::Visible;
             let e = doc.nodes.get(id).and_then(|n| n.element());
             if visible {
@@ -371,7 +531,6 @@ fn paint(
                 return;
             }
             let inner = Walk {
-                opacity,
                 visible,
                 ..inside(doc, styles, layout, i, w)
             };
@@ -386,9 +545,30 @@ fn paint(
 }
 
 /// The walk come to `b`: at its own place on the page, or where it is kept
-/// as what is around it scrolls.
+/// as what is around it scrolls, moved as its `transform` says when it is
+/// only moved.
 fn entered(doc: &Document, styles: &NodeMap<Style>, b: &Placed, w: Walk) -> Walk {
-    stuck(styles, b, pinned(doc, styles, &b.content, w))
+    let w = stuck(styles, b, pinned(doc, styles, &b.content, w));
+    let Content::Element(id) = &b.content else {
+        return w;
+    };
+    let by = styles.get(id).and_then(|s| transformed(s, b));
+    match by.and_then(|matrix| matrix.only_moves()) {
+        Some((x, y)) => w.moved(x, y),
+        None => w,
+    }
+}
+
+/// The walk come to `b`, and gone on in its layer, if it is one.
+fn come_to(doc: &Document, styles: &NodeMap<Style>, b: &Placed, w: Walk) -> Walk {
+    let w = entered(doc, styles, b, w);
+    let Content::Element(id) = &b.content else {
+        return w;
+    };
+    match styles.get(id).and_then(|s| layered(s, b)) {
+        Some(matrix) => w.in_layer(&w.place(b.rect), &matrix),
+        None => w,
+    }
 }
 
 /// The walk gone on from the box `i` to what is in it: clipped to it, and
@@ -475,7 +655,8 @@ impl Along {
 }
 
 /// An element's border box, or a text node's paragraph, where it is drawn:
-/// moved by all that scrolls it, or kept as those scroll.
+/// moved by all that scrolls it, or kept as those scroll; the box around it
+/// when it is turned.
 pub fn seen_at(
     doc: &Document,
     styles: &NodeMap<Style>,
@@ -493,11 +674,12 @@ pub fn seen_at(
         at = doc.parent(parent);
     }
     let w = around.iter().rev().fold(Walk::PAGE, |w, &i| {
-        let w = entered(doc, styles, &layout.boxes[i], w);
+        let w = come_to(doc, styles, &layout.boxes[i], w);
         inside(doc, styles, layout, i, w)
     });
     let b = &layout.boxes[i];
-    Some(entered(doc, styles, b, w).place(b.rect))
+    let w = come_to(doc, styles, b, w);
+    Some(w.onto.around(&w.place(b.rect)))
 }
 
 /// A fixed element at its place in the viewport, whatever the page
@@ -511,8 +693,8 @@ fn pinned(doc: &Document, styles: &NodeMap<Style>, content: &Content, w: Walk) -
     };
     if fixed && doc.scrolls_root() {
         Walk {
-            dx: Walk::PAGE.dx,
-            dy: Walk::PAGE.dy,
+            dx: w.fixed.0,
+            dy: w.fixed.1,
             ..w
         }
     } else {
@@ -872,7 +1054,18 @@ fn hit_box(
         return None;
     }
     let b = &layout.boxes[i];
-    let w = entered(doc, styles, b, w);
+    let mut w = entered(doc, styles, b, w);
+    let (mut x, mut y) = (x, y);
+    let style = match &b.content {
+        Content::Element(id) => styles.get(id),
+        _ => None,
+    };
+    if let Some(matrix) = style.and_then(|s| layered(s, b)) {
+        // Where in it, as it is laid out, that is.
+        let rect = w.place(b.rect);
+        (x, y) = matrix.inverse()?.apply(x - rect.x, y - rect.y);
+        w = w.in_layer(&rect, &matrix);
+    }
     let rect = w.place(b.rect);
     match &b.content {
         Content::Line => b
@@ -974,10 +1167,11 @@ fn areas(
     out: &mut Vec<(NodeId, Rect)>,
 ) {
     let b = &layout.boxes[i];
-    let inner = inside(doc, styles, layout, i, entered(doc, styles, b, w));
+    let inner = inside(doc, styles, layout, i, come_to(doc, styles, b, w));
     if let Content::Element(id) = &b.content {
         let scrolls = styles.get(id).is_some_and(|s| clips(doc, *id, s).1);
-        out.extend(inner.clip.filter(|_| scrolls).map(|shown| (*id, shown)));
+        let shown = inner.clip.filter(|_| scrolls);
+        out.extend(shown.map(|shown| (*id, inner.on_page(&shown))));
     }
     for &c in &b.children {
         areas(doc, styles, layout, c, inner, out);

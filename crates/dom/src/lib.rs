@@ -26,6 +26,7 @@ pub mod paint;
 pub mod select;
 pub mod style;
 pub mod svg;
+pub mod transform;
 pub mod values;
 
 use css::{Env, Selector, Sheet};
