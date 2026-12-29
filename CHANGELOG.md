@@ -8,6 +8,8 @@ beta is `docs/ROADMAP.md`.
 ## [Unreleased]
 
 ### Changed
+- What begins to fade in is in the display list from its first moment, wholly
+  clear: a renderer that draws it once has it drawn before it is seen.
 - **The project is bek-host**, in the `bek-family` organization
   (`github.com/bek-family/bek-host`), the system of the Bek phone's apps.
   Every name follows: the shell is `bek-host`, the developer tool `bek-app`,

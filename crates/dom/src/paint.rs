@@ -476,7 +476,9 @@ fn paint(
     };
     if let Some((node, s)) = style {
         w.opacity *= s.opacity;
-        if w.opacity <= 0.0 {
+        // What is about to come is told of before any of it is seen: who
+        // draws it once has it drawn as it begins, not a frame into it.
+        if w.opacity <= 0.0 && !s.lifted {
             return;
         }
         if let Some(matrix) = layered(s, b) {

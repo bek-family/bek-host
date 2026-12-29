@@ -176,6 +176,28 @@ fn an_animation_goes_through_its_frames_as_its_element_appears() {
     }
 }
 
+/// Whether the page draws a layer, seen or not.
+fn draws_a_layer(page: &mut Page) -> bool {
+    let list = page.doc.display_list();
+    list.iter().any(|item| matches!(item, Item::Layer { .. }))
+}
+
+#[test]
+fn what_begins_to_fade_in_is_told_of_from_the_first_and_what_has_gone_is_not() {
+    let mut page = Page::new(
+        "<div id='a'>a</div>",
+        &format!("{FADE} .off {{ color: red }}"),
+    );
+    page.set("a", "off");
+    page.at(100);
+    page.at(400);
+    assert!(!draws_a_layer(&mut page), "it is not to be seen");
+    page.set("a", "");
+    page.at(500);
+    assert_eq!(page.opacity("a"), 0.0);
+    assert!(draws_a_layer(&mut page), "it comes");
+}
+
 #[test]
 fn an_animation_there_and_back_and_one_that_holds_its_last_frame() {
     let sheet = format!(
